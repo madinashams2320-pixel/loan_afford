@@ -1,0 +1,1992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Loan Affordability Assessment Tool</title>
+<meta name="description" content="Research MVP for long-term loan affordability assessment. Not financial advice. Not a bank decision."/>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+/* ===== VARIABLES ===== */
+:root{
+  --bg:#ecf0f8;--surface:#fff;--surface2:#f6f9ff;
+  --border:#dde5f4;--border2:#c8d6ee;
+  --primary:#2563eb;--primary-d:#1d4ed8;--primary-l:#eef4ff;
+  /* 4-level pressure palette */
+  --low:#0d9488;--low-bg:#f0fdfa;--low-bd:#6ee7b7;
+  --mod:#b45309;--mod-bg:#fffbeb;--mod-bd:#fcd34d;
+  --high:#c2410c;--high-bg:#fff7ed;--high-bd:#fdba74;
+  --crit:#b91c1c;--crit-bg:#fef2f2;--crit-bd:#fca5a5;
+  /* legacy aliases */
+  --good:var(--low);--good-l:var(--low-bg);--warn:var(--mod);--warn-l:var(--mod-bg);--bad:var(--crit);--bad-l:var(--crit-bg);
+  /* text */
+  --text:#0c1829;--muted:#536175;--muted2:#8fa3bc;
+  --rad:20px;--rad-sm:14px;
+  --sh:0 4px 24px rgba(12,24,41,.07);
+  --ff:'Manrope',system-ui,sans-serif;
+  --fh:'Outfit',system-ui,sans-serif;
+  --mono:'JetBrains Mono',monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:radial-gradient(ellipse 90% 55% at 50% -5%,#d4e3ff 0%,var(--bg) 65%);color:var(--text);font-family:var(--ff);font-size:15px;line-height:1.55;padding-bottom:90px}
+.hidden{display:none!important}
+button,input,select{font-family:inherit}
+button{cursor:pointer}
+
+/* ===== LANGUAGE SCREEN ===== */
+#ls{position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(155deg,#07111f 0%,#1a3460 50%,#07111f 100%)}
+.lb-box{width:100%;max-width:400px;color:#fff;text-align:center}
+.lb-logo{width:70px;height:70px;border-radius:22px;margin:0 auto 20px;background:linear-gradient(135deg,#60a5fa,#1d4ed8);display:flex;align-items:center;justify-content:center;font-family:var(--fh);font-size:18px;font-weight:900;letter-spacing:-.02em;box-shadow:0 8px 32px rgba(37,99,235,.45)}
+.lb-box h1{font-family:var(--fh);font-size:24px;font-weight:800;letter-spacing:-.04em;line-height:1.1;margin-bottom:7px}
+.lb-box>p{font-size:13px;color:#94a3b8;margin-bottom:26px}
+.lb-divider{font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:.1em;margin-bottom:13px}
+.lb-btn{width:100%;padding:14px 16px;margin-bottom:10px;border-radius:16px;border:1.5px solid rgba(255,255,255,.1);background:rgba(255,255,255,.07);color:#fff;font-size:15px;font-weight:700;transition:.18s ease}
+.lb-btn:hover{background:var(--primary);border-color:var(--primary)}
+.lb-note{font-size:11px;color:#334155;margin-top:20px;line-height:1.6}
+
+/* ===== HEADER ===== */
+header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.88);backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}
+.h-in{max-width:760px;margin:0 auto;padding:11px 16px;display:flex;align-items:center;justify-content:space-between}
+.logo-area{display:flex;align-items:center;gap:10px}
+.logo-icon{background:var(--primary);color:#fff;width:36px;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-family:var(--fh);font-size:12px;font-weight:900}
+.logo-title{font-family:var(--fh);font-size:13px;font-weight:800;letter-spacing:-.025em}
+.logo-sub{font-size:11px;color:var(--muted)}
+.lang-switch{font-size:12px;font-weight:800;color:var(--muted);background:var(--bg);border:1px solid var(--border);padding:7px 11px;border-radius:999px;transition:.15s}
+.lang-switch:hover{border-color:var(--primary);color:var(--primary)}
+
+/* ===== MAIN LAYOUT ===== */
+main{max-width:760px;margin:20px auto;padding:0 16px}
+.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;background:var(--surface);padding:7px;border-radius:999px;border:1px solid var(--border);box-shadow:0 2px 8px rgba(12,24,41,.04);margin-bottom:18px}
+.flow span{height:8px;border-radius:999px;background:#dde8f8;transition:background .35s}
+.flow span.active{background:var(--primary)}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--rad);padding:24px;box-shadow:var(--sh);margin-bottom:16px;animation:fadeIn .28s ease forwards}
+.card-title{font-family:var(--fh);font-size:21px;font-weight:800;letter-spacing:-.04em;line-height:1.15;margin-bottom:7px}
+.card-desc{font-size:14px;color:var(--muted);margin-bottom:20px}
+
+/* ===== INTRO ===== */
+.intro{background:linear-gradient(155deg,#fff 0%,#eef4ff 100%);border-radius:28px;padding:28px 24px}
+.intro h2{font-family:var(--fh);font-size:clamp(26px,6vw,40px);font-weight:800;letter-spacing:-.055em;line-height:1.07;margin-bottom:12px}
+.intro p{font-size:16px;color:#3a5070;margin-bottom:16px}
+.badges{display:flex;flex-wrap:wrap;gap:7px;margin:13px 0}
+.badge{background:#fff;border:1px solid var(--border);border-radius:999px;padding:6px 10px;color:#4a5e78;font-size:12px;font-weight:700}
+.checks{display:grid;gap:9px;margin:14px 0}
+.check{display:flex;gap:9px;color:#334155;font-size:14px}
+.check-dot{width:22px;height:22px;border-radius:50%;background:var(--low-bg);color:var(--low);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;flex:0 0 auto}
+
+/* ===== SCENARIO CARDS ===== */
+.scenario-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.scenario-grid{grid-template-columns:1fr}}
+.scenario-card{border:2px solid var(--border);border-radius:20px;padding:18px;background:#fff;text-align:left;min-height:140px;transition:.18s ease}
+.scenario-card:hover{border-color:#aac3ff;background:#f6f9ff}
+.scenario-card.active{border-color:var(--primary);background:var(--primary-l)}
+.sc-icon{width:40px;height:40px;border-radius:14px;background:#eef4ff;display:flex;align-items:center;justify-content:center;font-size:20px;margin-bottom:11px}
+.sc-title{font-family:var(--fh);font-weight:800;font-size:15px;letter-spacing:-.025em;margin-bottom:4px}
+.sc-desc{color:var(--muted);font-size:13px}
+
+/* ===== FORMS ===== */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+@media(max-width:640px){.form-grid{grid-template-columns:1fr}}
+.full-w{grid-column:1/-1}
+label{display:block;font-size:13px;font-weight:700;color:#1e3356;margin-bottom:7px}
+input,select{width:100%;padding:13px 14px;border:1.5px solid var(--border2);border-radius:var(--rad-sm);background:#fafcff;color:var(--text);font-size:15px;outline:none;transition:.16s ease}
+input:focus,select:focus{border-color:var(--primary);background:#fff;box-shadow:0 0 0 4px rgba(37,99,235,.09)}
+input.error{border-color:var(--crit);background:var(--crit-bg)}
+.money-hint{min-height:16px;font-size:12px;font-weight:600;color:var(--primary-d);margin-top:5px;font-family:var(--mono)}
+.sub-hint{display:block;font-size:12px;color:var(--muted);margin-top:5px}
+
+/* ===== TIP & DETAILS ===== */
+.tip{background:#f4f8ff;border:1px solid #d2e1ff;border-radius:14px;padding:12px 14px;color:#3a5070;font-size:13px;margin-bottom:16px}
+.tip strong{color:#1e3356}
+.details{border:1px solid var(--border);border-radius:18px;background:#fafcff;overflow:hidden;margin-top:10px}
+.details-head{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.details-title{font-weight:800;font-size:14px}
+.details-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.details-btn{border:1px solid var(--border2);background:#fff;color:#4a5e78;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:700}
+.details-body{border-top:1px solid var(--border);padding:16px}
+
+/* ===== PILLS ===== */
+.toggle-row{display:flex;flex-wrap:wrap;gap:8px}
+.pill{border:1.5px solid var(--border2);background:#fafcff;color:#3a5070;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:700;transition:.15s}
+.pill.active{border-color:var(--primary);background:var(--primary-l);color:var(--primary-d)}
+.pill:hover:not(.active){border-color:#9dbfff}
+
+/* ===== BUTTONS ===== */
+.btn-primary,.btn-secondary{border:none;border-radius:16px;padding:14px 18px;font-size:15px;font-weight:800;font-family:var(--ff);display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:.18s}
+.btn-primary{background:var(--primary);color:#fff;box-shadow:0 8px 20px rgba(37,99,235,.22)}
+.btn-primary:hover{background:var(--primary-d);transform:translateY(-1px)}
+.btn-secondary{background:#fff;color:#4a5e78;border:1.5px solid var(--border2)}
+.btn-secondary:hover{border-color:var(--primary);color:var(--primary)}
+.btn-group{display:flex;gap:10px;margin-top:18px}
+.btn-group button{flex:1}
+.full-btn{width:100%;margin-top:16px}
+.err-msg{background:var(--crit-bg);border:1px solid var(--crit-bd);color:#7f1d1d;border-radius:16px;padding:14px;font-size:14px;margin-bottom:16px}
+.err-msg ul{margin-left:18px;margin-top:6px}
+
+/* ===== RESULT HERO ===== */
+.result-hero{border-radius:28px;padding:26px 24px;border:2px solid var(--border);background:#fff;box-shadow:var(--sh);margin-bottom:16px;animation:fadeIn .3s ease}
+.result-hero.low,.result-hero.good{border-color:var(--low-bd);background:linear-gradient(170deg,#fff,var(--low-bg))}
+.result-hero.mod,.result-hero.warn{border-color:var(--mod-bd);background:linear-gradient(170deg,#fff,var(--mod-bg))}
+.result-hero.high{border-color:var(--high-bd);background:linear-gradient(170deg,#fff,var(--high-bg))}
+.result-hero.crit,.result-hero.bad{border-color:var(--crit-bd);background:linear-gradient(170deg,#fff,var(--crit-bg))}
+.result-chip{display:inline-flex;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:800;margin-bottom:14px;letter-spacing:.01em;text-transform:uppercase}
+.result-chip.low,.result-chip.good{background:var(--low-bg);color:var(--low)}
+.result-chip.mod,.result-chip.warn{background:var(--mod-bg);color:var(--mod)}
+.result-chip.high{background:var(--high-bg);color:var(--high)}
+.result-chip.crit,.result-chip.bad{background:var(--crit-bg);color:var(--crit)}
+.result-title{font-family:var(--fh);font-size:28px;line-height:1.1;letter-spacing:-.05em;font-weight:800;margin-bottom:9px}
+.result-text{color:#3a5070;font-size:15px}
+.score-mini{margin-top:18px;background:#f4f8ff;border:1px solid var(--border);border-radius:16px;padding:14px}
+.score-row{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:13px;font-weight:700;margin-bottom:4px}
+.score-val{font-size:20px;font-weight:800;color:var(--text);font-family:var(--mono)}
+.score-bar{height:10px;background:#dce8f8;border-radius:999px;margin-top:8px;overflow:hidden}
+.score-fill{height:100%;width:0;border-radius:999px;transition:width .8s cubic-bezier(.4,0,.2,1)}
+.score-legend{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+.score-legend-item{font-size:11px;font-weight:700;display:flex;align-items:center;gap:5px;color:var(--muted)}
+.score-legend-dot{width:10px;height:10px;border-radius:3px}
+
+/* ===== METRICS ===== */
+.metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:640px){.metric-grid{grid-template-columns:1fr}}
+.metric{background:#f4f8ff;border:1px solid var(--border);border-radius:16px;padding:13px}
+.metric-l{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:4px}
+.metric-v{font-size:16px;font-weight:800;font-family:var(--mono);color:var(--text)}
+
+/* ===== SECTION HEADER ===== */
+.section-header{font-family:var(--fh);font-size:15px;font-weight:800;color:var(--text);letter-spacing:-.02em;margin-bottom:14px}
+
+/* ===== DECISION BOX ===== */
+.decision-box{border:2px solid var(--border);border-radius:22px;padding:20px;margin-bottom:14px}
+.decision-box.low,.decision-box.good{border-color:var(--low-bd);background:var(--low-bg)}
+.decision-box.mod,.decision-box.warn{border-color:var(--mod-bd);background:var(--mod-bg)}
+.decision-box.high{border-color:var(--high-bd);background:var(--high-bg)}
+.decision-box.crit,.decision-box.bad{border-color:var(--crit-bd);background:var(--crit-bg)}
+.decision-main{font-family:var(--fh);font-size:18px;font-weight:800;letter-spacing:-.025em;margin-bottom:6px}
+.decision-sub{font-size:14px;color:var(--muted);margin-bottom:16px}
+.decision-numbers{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:480px){.decision-numbers{grid-template-columns:repeat(4,1fr)}}
+.decision-number{background:rgba(255,255,255,.72);border-radius:14px;padding:12px}
+.decision-number-label{font-size:11px;color:var(--muted);font-weight:600;margin-bottom:4px}
+.decision-number-value{font-size:15px;font-weight:800;font-family:var(--mono)}
+.flex-cut{margin-top:14px;background:rgba(255,255,255,.75);border:1px solid rgba(200,214,238,.9);border-radius:14px;padding:12px;font-size:13px;color:#3a5070}
+.flex-cut strong{color:var(--text)}
+
+/* ===== AI REASONING BOX ===== */
+.ai-reasoning{background:linear-gradient(155deg,#f0f5ff,#f8f9ff);border:1.5px solid #c5d5f8;border-radius:24px;padding:22px;margin-bottom:16px;animation:fadeIn .35s ease}
+.ai-reasoning-header{display:flex;align-items:center;gap:13px;margin-bottom:20px}
+.ai-icon{width:46px;height:46px;border-radius:16px;flex:0 0 auto;background:linear-gradient(135deg,#3b82f6,#1d4ed8);display:flex;align-items:center;justify-content:center;font-family:var(--fh);font-size:13px;font-weight:900;color:#fff;letter-spacing:-.01em;box-shadow:0 4px 12px rgba(29,78,216,.3)}
+.ai-reasoning-title{font-family:var(--fh);font-size:16px;font-weight:800;letter-spacing:-.025em}
+.ai-reasoning-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.ai-section{margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid rgba(197,213,248,.4)}
+.ai-section:last-child{margin-bottom:0;padding-bottom:0;border-bottom:none}
+.ai-section-label{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.09em;color:var(--primary);margin-bottom:10px;display:flex;align-items:center;gap:7px}
+.ai-section-label::before{content:'';display:block;width:3px;height:13px;background:var(--primary);border-radius:2px;flex:0 0 auto}
+.ai-text{font-size:14px;color:#2a4060;line-height:1.7}
+.ai-checklist{display:grid;gap:9px}
+.ai-check-item{display:flex;gap:9px;font-size:14px;color:#2a4060;line-height:1.5;align-items:flex-start}
+.ai-check-icon{width:22px;height:22px;border-radius:7px;background:#dbeafe;color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;flex:0 0 auto;margin-top:1px}
+.ai-check-icon.warn-icon{background:#fff3cd;color:var(--mod)}
+.ai-check-icon.ok-icon{background:var(--low-bg);color:var(--low)}
+
+/* ===== REASONS & RECS ===== */
+.reason,.rec{display:flex;gap:10px;font-size:14px;color:#2a4060;margin-bottom:10px;align-items:flex-start}
+.reason:last-child,.rec:last-child{margin-bottom:0}
+.reason-dot,.rec-dot{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:0 0 auto;font-size:12px;font-weight:900}
+.reason-dot{background:#fff3e0;color:var(--high)}
+.rec-dot{background:var(--primary-l);color:var(--primary-d)}
+
+/* ===== WHAT-IF SECTION ===== */
+.wi-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.wi-grid{grid-template-columns:1fr}}
+.wi-box{background:#f4f8ff;border:1px solid var(--border);border-radius:18px;padding:16px}
+.wi-title{font-family:var(--fh);font-size:13px;font-weight:800;margin-bottom:4px;color:var(--text)}
+.wi-desc{font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.5}
+.wi-row{display:flex;gap:8px}
+.wi-row input{flex:1}
+.wi-btn{background:var(--text);color:#fff;border:none;padding:0 14px;border-radius:10px;font-weight:700;font-size:13px;font-family:var(--ff);white-space:nowrap;transition:.15s}
+.wi-btn:hover{background:var(--primary)}
+.wi-res{margin-top:10px;font-size:13px;background:#fff;padding:10px 12px;border-radius:10px;border:1px solid var(--border);display:none;line-height:1.6}
+.wi-pos{color:var(--low);font-weight:800}
+.wi-neg{color:var(--crit);font-weight:800}
+.wi-neu{color:var(--mod);font-weight:800}
+
+/* ===== DISCLAIMER ===== */
+.disclaimer{font-size:12px;color:var(--muted);background:#f4f8ff;border:1px dashed var(--border2);border-radius:16px;padding:16px;line-height:1.65}
+.disclaimer strong{color:#1e3356;display:block;margin-bottom:6px;font-size:13px}
+
+/* ===== MOBILE STICKY BUTTONS ===== */
+@media(max-width:640px){
+  .btn-group{position:sticky;bottom:10px;z-index:15;background:rgba(236,240,248,.92);backdrop-filter:blur(12px);padding:10px;margin:0 -10px;border:1px solid rgba(221,229,244,.85);border-radius:20px;box-shadow:0 10px 30px rgba(12,24,41,.14)}
+}
+
+/* ===== LONG-TERM SCENARIO SECTION ===== */
+.lt-card{background:#fff;border:1px solid var(--border);border-radius:var(--rad);padding:24px;margin-bottom:16px}
+.lt-title{font-family:var(--fh);font-size:18px;font-weight:800;letter-spacing:-.035em;margin-bottom:4px}
+.lt-sub{font-size:13px;color:var(--muted);margin-bottom:18px}
+.lt-scenario-tabs{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+.lt-tab{border:1.5px solid var(--border2);background:#fafcff;color:#3a5070;border-radius:999px;padding:9px 16px;font-size:13px;font-weight:700;transition:.15s;cursor:pointer}
+.lt-tab:hover{border-color:#9dbfff}
+.lt-tab.pess.active{border-color:#c2410c;background:#fff7ed;color:#c2410c}
+.lt-tab.base.active{border-color:var(--primary);background:var(--primary-l);color:var(--primary-d)}
+.lt-tab.opt.active{border-color:#0d9488;background:#f0fdfa;color:#0d9488}
+.lt-chart{overflow-x:auto;padding-bottom:6px;margin-bottom:16px}
+.lt-bars{display:flex;align-items:flex-end;gap:2px;height:54px;min-width:400px}
+.lt-bar{flex:1;min-width:4px;border-radius:3px 3px 0 0;transition:background .3s,height .3s;position:relative;cursor:default}
+.lt-bar.low{background:var(--low)}
+.lt-bar.mod{background:var(--mod)}
+.lt-bar.high{background:var(--high)}
+.lt-bar.crit{background:var(--crit)}
+.lt-bar:hover::after{content:attr(data-tip);position:absolute;bottom:110%;left:50%;transform:translateX(-50%);background:#0c1829;color:#fff;padding:5px 8px;border-radius:8px;font-size:11px;white-space:nowrap;z-index:10;pointer-events:none}
+.lt-axis{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);font-weight:600;margin-bottom:14px;padding:0 2px}
+.lt-legend{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.lt-legend-item{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--muted)}
+.lt-legend-dot{width:10px;height:10px;border-radius:3px}
+.lt-metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:16px}
+@media(min-width:480px){.lt-metrics{grid-template-columns:repeat(4,1fr)}}
+.lt-metric{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:12px}
+.lt-metric-l{font-size:11px;color:var(--muted);font-weight:600;margin-bottom:4px}
+.lt-metric-v{font-size:15px;font-weight:800;font-family:var(--mono);color:var(--text)}
+.lt-result{border-radius:16px;padding:16px;margin-bottom:0;font-size:14px;line-height:1.6}
+.lt-result.low{background:var(--low-bg);border:1px solid var(--low-bd);color:#134e4a}
+.lt-result.mod{background:var(--mod-bg);border:1px solid var(--mod-bd);color:#78350f}
+.lt-result.high{background:var(--high-bg);border:1px solid var(--high-bd);color:#7c2d12}
+.lt-result.crit{background:var(--crit-bg);border:1px solid var(--crit-bd);color:#7f1d1d}
+.lt-result-label{font-family:var(--fh);font-size:15px;font-weight:800;margin-bottom:5px;display:block}
+
+@media print{
+  body{background:#fff;padding:0}
+  header,#ls,.flow,.btn-primary,.btn-secondary,.btn-group,.wi-box{display:none!important}
+  main{max-width:100%;margin:0}
+  .card,.result-hero{box-shadow:none;break-inside:avoid}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== LANGUAGE SCREEN ===== -->
+<div id="ls">
+  <div class="lb-box">
+    <div class="lb-logo">LA</div>
+    <h1>Loan Affordability Assessment Tool</h1>
+    <p>Responsible borrowing · Salary-aware analysis · Research MVP</p>
+    <div class="lb-divider">Choose language / Выберите язык / Tilni tanlang</div>
+    <button class="lb-btn" onclick="startLang('en')">🇬🇧 English</button>
+    <button class="lb-btn" onclick="startLang('ru')">🇷🇺 Русский</button>
+    <button class="lb-btn" onclick="startLang('uz')">🇺🇿 O'zbek (Lotin)</button>
+    <p class="lb-note">⚠ This is a research MVP. Not financial advice. Not a bank decision. Does not collect personal data.</p>
+  </div>
+</div>
+
+<!-- ===== HEADER ===== -->
+<header id="hdr" class="hidden">
+  <div class="h-in">
+    <div class="logo-area">
+      <div class="logo-icon">LA</div>
+      <div>
+        <div class="logo-title">Loan Affordability Assessment Tool</div>
+        <div class="logo-sub t-brandSub">Can I afford this credit?</div>
+      </div>
+    </div>
+    <button class="lang-switch" onclick="location.reload()">🌐 Lang</button>
+  </div>
+</header>
+
+<!-- ===== MAIN ===== -->
+<main id="mc" class="hidden">
+  <div class="flow">
+    <span id="fb1" class="active"></span>
+    <span id="fb2"></span><span id="fb3"></span>
+    <span id="fb4"></span><span id="fb5"></span>
+  </div>
+  <div id="err-msg" class="err-msg hidden"></div>
+
+  <!-- STEP 0: INTRO -->
+  <section id="view-intro">
+    <div class="card intro">
+      <h2 class="t-introTitle">Check if this loan is affordable — now and in the long term</h2>
+      <p class="t-introText">We help you understand whether a new loan may remain manageable over the full repayment period — not just next month.</p>
+      <div class="checks">
+        <div class="check"><span class="check-dot">✓</span><span class="t-intro1">No names, phone numbers or card data collected.</span></div>
+        <div class="check"><span class="check-dot">✓</span><span class="t-intro2">Calculations use only the data you enter here.</span></div>
+        <div class="check"><span class="check-dot">✓</span><span class="t-intro3">You get a clear result: current affordability check + long-term 5-year projection.</span></div>
+        <div class="check"><span class="check-dot">✓</span><span class="t-intro4">Explainable scoring — you see why each result was given.</span></div>
+      </div>
+      <div class="badges">
+        <span class="badge t-b1">No personal data</span>
+        <span class="badge t-b2">UZS only</span>
+        <span class="badge t-b3">Research MVP</span>
+        <span class="badge t-b4">Not a bank decision</span>
+        <span class="badge t-b5">Explainable AI scoring</span>
+      </div>
+      <button class="btn-primary full-btn t-start" onclick="goStep(1)">Start check →</button>
+    </div>
+  </section>
+
+  <!-- STEP 1: SCENARIO & MODE -->
+  <section id="view-step1" class="hidden">
+    <div class="card">
+      <div class="card-title t-sitT">What do you want to check?</div>
+      <div class="card-desc t-sitD">Choose one of two options.</div>
+      <div class="scenario-grid">
+        <button class="scenario-card active" onclick="setSc(1,this)">
+          <div class="sc-icon">💳</div>
+          <div class="sc-title t-sc1T">I want to take a new credit</div>
+          <div class="sc-desc t-sc1D">Check whether the future payment may be manageable before your next salary.</div>
+          <div class="sub-hint t-branchHintNew" style="margin-top:8px"></div>
+        </button>
+        <button class="scenario-card" onclick="setSc(2,this)">
+          <div class="sc-icon">➕</div>
+          <div class="sc-title t-sc2T">I already have credits and want another one</div>
+          <div class="sc-desc t-sc2D">Check whether one more payment may create too much pressure.</div>
+          <div class="sub-hint t-branchHintMore" style="margin-top:8px"></div>
+        </button>
+      </div>
+      <div class="details" style="margin-top:16px">
+        <div class="details-head">
+          <div>
+            <div class="details-title t-supportT">How much explanation do you want?</div>
+            <div class="details-sub t-supportD">This adapts the assistant mode. Does not affect any credit approval.</div>
+          </div>
+        </div>
+        <div class="details-body">
+          <div class="toggle-row" id="supportModeGroup"></div>
+        </div>
+      </div>
+      <button class="btn-primary full-btn t-next" onclick="goStep(2)">Next →</button>
+    </div>
+  </section>
+
+  <!-- STEP 2: CREDIT DETAILS -->
+  <section id="view-step2" class="hidden">
+    <div class="card">
+      <div class="card-title t-crTypeT">What type of loan are you considering?</div>
+      <div class="card-desc t-crTypeD">Choose the closest option.</div>
+      <div class="toggle-row" id="creditTypeGroup"></div>
+      <div id="otherTypeWrap" class="full-w hidden" style="margin-top:14px">
+        <label class="t-otherType">Please specify the credit type</label>
+        <input id="otherType" type="text"/>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title t-crT">Tell us about the loan</div>
+      <div class="card-desc t-crD">If you do not know the exact fee or total repayment amount, leave it empty. We will flag this as something to verify.</div>
+      <div class="tip"><strong class="t-tip1S">Tip:</strong> <span class="t-tip1">Approximate amounts are enough for a first check.</span></div>
+      <div class="form-grid">
+        <div class="full-w">
+          <label class="t-amtL">How much do you want to borrow or spend?</label>
+          <input type="text" id="cr-amt" oninput="fmtI(this,'cr-amt-p')" placeholder="10 000 000"/>
+          <div class="money-hint" id="cr-amt-p"></div>
+        </div>
+        <div>
+          <label class="t-termL">For how many months?</label>
+          <select id="cr-term">
+            <option value="">—</option>
+            <option value="1">1</option><option value="3">3</option><option value="6">6</option>
+            <option value="12">12</option><option value="18">18</option><option value="24">24</option>
+            <option value="36">36</option><option value="60">60</option>
+          </select>
+        </div>
+        <div>
+          <label class="t-feeL">Interest rate or fee, if known (%)</label>
+          <input type="number" id="cr-fee" placeholder="0" min="0" step="0.1"/>
+          <span class="sub-hint t-feeH">Leave empty if you do not know.</span>
+        </div>
+        <div class="full-w">
+          <label class="t-pdL">First payment date</label>
+          <input type="date" id="cr-pd"/>
+        </div>
+        <div class="full-w">
+          <label class="t-knowMonthly">Do you already know the monthly payment?</label>
+          <div class="toggle-row" id="knowMonthlyGroup"></div>
+        </div>
+        <div class="full-w hidden" id="monthlyWrap">
+          <label class="t-monthlyL">Monthly payment amount</label>
+          <input type="text" id="cr-monthly" oninput="fmtI(this,'cr-monthly-p')" placeholder="1 000 000"/>
+          <div class="money-hint" id="cr-monthly-p"></div>
+        </div>
+        <div class="full-w">
+          <label class="t-knowTotal">Do you know the total repayment amount?</label>
+          <div class="toggle-row" id="knowTotalGroup"></div>
+        </div>
+        <div class="full-w hidden" id="totalWrap">
+          <label class="t-totalL">Total repayment amount</label>
+          <input type="text" id="cr-total" oninput="fmtI(this,'cr-total-p')" placeholder="12 000 000"/>
+          <div class="money-hint" id="cr-total-p"></div>
+        </div>
+        <!-- NEW: Credit purpose question -->
+        <div class="full-w">
+          <label class="t-purposeQ">Is this credit for an essential need or a non-urgent purchase?</label>
+          <div class="toggle-row" id="creditPurposeGroup"></div>
+          <span class="sub-hint t-purposeH">This helps the assistant give a more relevant warning if needed.</span>
+        </div>
+      </div>
+    </div>
+    <div class="btn-group">
+      <button class="btn-secondary t-back" onclick="goStep(1)">← Back</button>
+      <button class="btn-primary t-next" onclick="goStep(3)">Next →</button>
+    </div>
+  </section>
+
+  <!-- STEP 3: INCOME & CONTROL -->
+  <section id="view-step3" class="hidden">
+    <div class="card">
+      <div class="card-title t-incT">Now let's look at your income</div>
+      <div class="card-desc t-incD">Do not include credit limits or borrowed money.</div>
+      <div class="tip"><strong class="t-tip2S">Important:</strong> <span class="t-tip2">Use only your own balance and expected income.</span></div>
+      <div class="form-grid">
+        <div class="full-w">
+          <label class="t-miL">Monthly income / salary</label>
+          <input type="text" id="in-mi" oninput="fmtI(this,'in-mi-p')" placeholder="5 000 000"/>
+          <div class="money-hint" id="in-mi-p"></div>
+        </div>
+        <div>
+          <label class="t-sdL">Expected next salary date</label>
+          <input type="date" id="in-sd"/>
+        </div>
+        <div>
+          <label class="t-ownL">Current own balance</label>
+          <input type="text" id="in-own" oninput="fmtI(this,'in-own-p')" placeholder="1 000 000"/>
+          <div class="money-hint" id="in-own-p"></div>
+        </div>
+        <div class="full-w">
+          <label class="t-salaryStable">Does your salary usually arrive on the same date?</label>
+          <div class="toggle-row" id="salaryStableGroup"></div>
+        </div>
+        <div class="full-w hidden" id="existingLoadInfo">
+          <div class="tip"><strong class="t-existingLoadT"></strong> <span class="t-existingLoadD"></span></div>
+        </div>
+        <div class="full-w">
+          <label class="t-erQ">Do you already have other monthly credit payments?</label>
+          <div class="toggle-row" id="existingLoansGroup"></div>
+        </div>
+        <div class="full-w hidden" id="existingLoansWrap">
+          <label class="t-erL">How much do you already pay per month?</label>
+          <input type="text" id="in-er" oninput="fmtI(this,'in-er-p')" placeholder="0"/>
+          <div class="money-hint" id="in-er-p"></div>
+        </div>
+        <div class="full-w">
+          <label class="t-extraIncome">Could you receive additional income before the payment date?</label>
+          <div class="toggle-row" id="extraIncomeGroup"></div>
+        </div>
+        <div class="full-w">
+          <label class="t-bufferL">Minimum balance you want to keep after repayment</label>
+          <input type="text" id="in-buffer" oninput="fmtI(this,'in-buffer-p')" placeholder="1 000 000"/>
+          <div class="money-hint" id="in-buffer-p"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title t-controlT">Control and transparency checks</div>
+      <div class="card-desc t-controlD">These questions come from the research findings on responsible borrowing.</div>
+      <div class="form-grid">
+        <!-- NEW: Penalty knowledge -->
+        <div class="full-w">
+          <label class="t-penaltyQ">Do you understand what fees or penalties apply if you miss or delay a payment?</label>
+          <div class="toggle-row" id="penaltyKnowledgeGroup"></div>
+        </div>
+        <!-- NEW: 3-day delay handle -->
+        <div class="full-w">
+          <label class="t-delayQ">Could you still make this payment if your salary is delayed by 3 days?</label>
+          <div class="toggle-row" id="delayHandleGroup"></div>
+        </div>
+        <div class="full-w">
+          <label class="t-lateQ">Do you know what happens if you miss or delay a payment?</label>
+          <div class="toggle-row" id="lateKnowledgeGroup"></div>
+        </div>
+        <div class="full-w">
+          <label class="t-fundsQ">Will your own money and borrowed money be clearly separated?</label>
+          <div class="toggle-row" id="fundSeparationGroup"></div>
+        </div>
+        <div class="full-w">
+          <label class="t-reminderQ">Would a reminder before the payment date help you feel more in control?</label>
+          <div class="toggle-row" id="reminderNeedGroup"></div>
+        </div>
+        <div class="full-w">
+          <label class="t-autoPayQ">Will the payment be taken automatically from your account?</label>
+          <div class="toggle-row" id="autoPayGroup"></div>
+        </div>
+        <div class="full-w hidden" id="newForOldWrap">
+          <label class="t-newForOldQ">Is this new credit needed to repay another credit?</label>
+          <div class="toggle-row" id="newForOldGroup"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-group">
+      <button class="btn-secondary t-back" onclick="goStep(2)">← Back</button>
+      <button class="btn-primary t-next" onclick="goStep(4)">Next →</button>
+    </div>
+  </section>
+
+  <!-- STEP 4: EXPENSES -->
+  <section id="view-step4" class="hidden">
+    <div class="card">
+      <div class="card-title t-expT">What expenses do you need to cover before your next salary?</div>
+      <div class="card-desc t-expD">Start with essential expenses. You can add flexible expenses for better recommendations.</div>
+      <div class="form-grid">
+        <div>
+          <label class="t-housing">Housing / rent</label>
+          <input type="text" id="ex-housing" oninput="fmtI(this,'ex-housing-p')" placeholder="0"/>
+          <div class="money-hint" id="ex-housing-p"></div>
+        </div>
+        <div>
+          <label class="t-food">Food and daily needs</label>
+          <input type="text" id="ex-food" oninput="fmtI(this,'ex-food-p')" placeholder="0"/>
+          <div class="money-hint" id="ex-food-p"></div>
+        </div>
+        <div>
+          <label class="t-transport">Transport and communication</label>
+          <input type="text" id="ex-transport" oninput="fmtI(this,'ex-transport-p')" placeholder="0"/>
+          <div class="money-hint" id="ex-transport-p"></div>
+        </div>
+        <div>
+          <label class="t-otherEx">Other essential expenses</label>
+          <input type="text" id="ex-other" oninput="fmtI(this,'ex-other-p')" placeholder="0"/>
+          <div class="money-hint" id="ex-other-p"></div>
+        </div>
+      </div>
+      <div class="details">
+        <div class="details-head">
+          <div>
+            <div class="details-title t-flexT">Flexible expenses</div>
+            <div class="details-sub t-flexD">Optional spending you could temporarily reduce.</div>
+          </div>
+          <button class="details-btn t-show" onclick="toggleDetails('flexBody',this)">Show</button>
+        </div>
+        <div id="flexBody" class="details-body hidden">
+          <div class="form-grid">
+            <div>
+              <label class="t-ent">Entertainment / eating out</label>
+              <input type="text" id="fl-ent" oninput="fmtI(this,'fl-ent-p')" placeholder="0"/>
+              <div class="money-hint" id="fl-ent-p"></div>
+            </div>
+            <div>
+              <label class="t-shop">Shopping / non-urgent purchases</label>
+              <input type="text" id="fl-shop" oninput="fmtI(this,'fl-shop-p')" placeholder="0"/>
+              <div class="money-hint" id="fl-shop-p"></div>
+            </div>
+            <div>
+              <label class="t-sub">Subscriptions</label>
+              <input type="text" id="fl-sub" oninput="fmtI(this,'fl-sub-p')" placeholder="0"/>
+              <div class="money-hint" id="fl-sub-p"></div>
+            </div>
+            <div>
+              <label class="t-hobby">Sports / hobbies</label>
+              <input type="text" id="fl-hobby" oninput="fmtI(this,'fl-hobby-p')" placeholder="0"/>
+              <div class="money-hint" id="fl-hobby-p"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="full-w" style="margin-top:15px">
+        <label class="t-largeQ">Do you expect any large one-off expense next month?</label>
+        <div class="toggle-row" id="largeExpenseGroup"></div>
+      </div>
+      <div class="full-w hidden" id="largeWrap" style="margin-top:12px">
+        <label class="t-largeL">Large expense amount</label>
+        <input type="text" id="ex-large" oninput="fmtI(this,'ex-large-p')" placeholder="0"/>
+        <div class="money-hint" id="ex-large-p"></div>
+      </div>
+    </div>
+    <div class="btn-group">
+      <button class="btn-secondary t-back" onclick="goStep(3)">← Back</button>
+      <button class="btn-primary t-calc" onclick="calculate()">Calculate result</button>
+    </div>
+  </section>
+
+  <!-- STEP 5: RESULTS -->
+  <section id="view-step5" class="hidden">
+    <!-- Result Hero -->
+    <div id="resHero" class="result-hero">
+      <div id="resChip" class="result-chip"></div>
+      <div class="result-title t-resultT">Your result</div>
+      <p class="result-text" id="resText"></p>
+      <div class="score-mini">
+        <div class="score-row">
+          <span class="t-score">Affordability pressure score</span>
+          <span class="score-val" id="scoreVal">--/100</span>
+        </div>
+        <div class="score-bar"><div class="score-fill" id="scoreFill"></div></div>
+        <div class="score-legend">
+          <span class="score-legend-item"><span class="score-legend-dot" style="background:var(--low)"></span> <span class="t-legendLow">0–24 Low</span></span>
+          <span class="score-legend-item"><span class="score-legend-dot" style="background:var(--mod)"></span> <span class="t-legendMod">25–49 Moderate</span></span>
+          <span class="score-legend-item"><span class="score-legend-dot" style="background:var(--high)"></span> <span class="t-legendHigh">50–74 High</span></span>
+          <span class="score-legend-item"><span class="score-legend-dot" style="background:var(--crit)"></span> <span class="t-legendCrit">75+ Critical</span></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Financial Summary -->
+    <div class="card">
+      <div class="section-header t-summary">Financial summary</div>
+      <div class="metric-grid" id="metrics"></div>
+    </div>
+
+    <!-- Decision Box -->
+    <div class="card">
+      <div class="section-header t-decision">Recommended decision</div>
+      <div id="decisionBox"></div>
+    </div>
+
+    <!-- ★ AI REASONING SECTION ★ -->
+    <div class="ai-reasoning" id="aiReasoningBox">
+      <div class="ai-reasoning-header">
+        <div class="ai-icon">AI</div>
+        <div>
+          <div class="ai-reasoning-title t-aiTitle">Assistant Explanation</div>
+          <div class="ai-reasoning-sub t-aiSub">Based only on the data you entered</div>
+        </div>
+      </div>
+      <div class="ai-section">
+        <div class="ai-section-label t-aiPrimary">What affected the result most</div>
+        <div class="ai-text" id="aiPrimaryText"></div>
+      </div>
+      <div class="ai-section">
+        <div class="ai-section-label t-aiChecks">What to check before deciding</div>
+        <div class="ai-checklist" id="aiChecksList"></div>
+      </div>
+      <div class="ai-section">
+        <div class="ai-section-label t-aiImprove">What could improve the result</div>
+        <div class="ai-checklist" id="aiImproveList"></div>
+      </div>
+    </div>
+
+    <!-- Why this result -->
+    <div class="card">
+      <div class="section-header t-why">Why this result?</div>
+      <div id="whyList"></div>
+    </div>
+
+    <!-- Recommendations -->
+    <div class="card">
+      <div class="section-header t-nextSteps">Recommended next steps</div>
+      <div id="recList"></div>
+    </div>
+
+    <!-- What-If Scenarios (5) -->
+    <div class="card">
+      <div class="section-header t-wi">Try small changes — see how the result may shift</div>
+      <div class="wi-grid">
+        <!-- 1: Smaller amount -->
+        <div class="wi-box">
+          <div class="wi-title t-wiAmt">Try a smaller loan amount</div>
+          <div class="wi-desc t-wiAmtD">What if you borrowed less?</div>
+          <div class="wi-row">
+            <input type="text" id="wi-amt" oninput="fmtI(this,'wi-amt-p')" placeholder="8 000 000"/>
+            <button class="wi-btn t-test" onclick="whatIfAmount()">Test</button>
+          </div>
+          <div class="money-hint" id="wi-amt-p"></div>
+          <div class="wi-res" id="wi-amt-r"></div>
+        </div>
+        <!-- 2: Later payment date -->
+        <div class="wi-box">
+          <div class="wi-title t-wiDate">Try payment after salary date</div>
+          <div class="wi-desc t-wiDateD">Moving the date after your salary could reduce timing pressure.</div>
+          <div class="wi-row">
+            <input type="date" id="wi-date"/>
+            <button class="wi-btn t-test" onclick="whatIfDate()">Test</button>
+          </div>
+          <div class="wi-res" id="wi-date-r"></div>
+        </div>
+        <!-- 3: Longer term -->
+        <div class="wi-box">
+          <div class="wi-title t-wiTerm">Try a longer loan term</div>
+          <div class="wi-desc t-wiTermD">More months = lower monthly payment, but higher total cost.</div>
+          <div class="wi-row">
+            <select id="wi-term" style="flex:1">
+              <option value="">—</option>
+              <option value="12">12 months</option><option value="18">18 months</option>
+              <option value="24">24 months</option><option value="36">36 months</option>
+              <option value="60">60 months</option>
+            </select>
+            <button class="wi-btn t-test" onclick="whatIfTerm()">Test</button>
+          </div>
+          <div class="wi-res" id="wi-term-r"></div>
+        </div>
+        <!-- 4: Cut flexible expenses -->
+        <div class="wi-box">
+          <div class="wi-title t-wiFlex">Try reducing flexible expenses</div>
+          <div class="wi-desc t-wiFlexD">How much could you cut from entertainment, shopping or subscriptions?</div>
+          <div class="wi-row">
+            <input type="text" id="wi-flex" oninput="fmtI(this,'wi-flex-p')" placeholder="500 000"/>
+            <button class="wi-btn t-test" onclick="whatIfFlex()">Test</button>
+          </div>
+          <div class="money-hint" id="wi-flex-p"></div>
+          <div class="wi-res" id="wi-flex-r"></div>
+        </div>
+        <!-- 5: Extra income -->
+        <div class="wi-box" style="grid-column:1/-1">
+          <div class="wi-title t-wiIncome">Try adding extra income before the payment date</div>
+          <div class="wi-desc t-wiIncomeD">Freelance work, a sale, or a side job before the payment date?</div>
+          <div class="wi-row">
+            <input type="text" id="wi-income" oninput="fmtI(this,'wi-income-p')" placeholder="1 000 000"/>
+            <button class="wi-btn t-test" onclick="whatIfIncome()">Test</button>
+          </div>
+          <div class="money-hint" id="wi-income-p"></div>
+          <div class="wi-res" id="wi-income-r"></div>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ★ LONG-TERM SCENARIO PROJECTION ★ -->
+    <div class="lt-card" id="ltCard" style="display:none">
+      <div class="lt-title t-ltTitle">Long-Term Loan Burden Projection</div>
+      <div class="lt-sub t-ltSub">How may this loan affect your finances over the full repayment period?</div>
+      <div class="lt-scenario-tabs">
+        <button class="lt-tab pess" onclick="selectScenario('pessimistic',this)"><span class="t-ltPess">📉 Pessimistic</span></button>
+        <button class="lt-tab base active" onclick="selectScenario('baseline',this)"><span class="t-ltBase">📊 Baseline</span></button>
+        <button class="lt-tab opt" onclick="selectScenario('optimistic',this)"><span class="t-ltOpt">📈 Optimistic</span></button>
+      </div>
+      <div class="lt-chart">
+        <div class="lt-bars" id="ltBars"></div>
+        <div class="lt-axis" id="ltAxis"></div>
+      </div>
+      <div class="lt-legend">
+        <span class="lt-legend-item"><span class="lt-legend-dot" style="background:var(--low)"></span><span class="t-ltLow">Low burden</span></span>
+        <span class="lt-legend-item"><span class="lt-legend-dot" style="background:var(--mod)"></span><span class="t-ltMod">Moderate burden</span></span>
+        <span class="lt-legend-item"><span class="lt-legend-dot" style="background:var(--high)"></span><span class="t-ltHigh">High burden</span></span>
+        <span class="lt-legend-item"><span class="lt-legend-dot" style="background:var(--crit)"></span><span class="t-ltCrit">Critical burden</span></span>
+      </div>
+      <div class="lt-metrics" id="ltMetrics"></div>
+      <div class="lt-result" id="ltResult"></div>
+    </div>
+
+    <!-- Disclaimer -->
+    <div class="disclaimer">
+      <strong class="t-disclTitle">Research MVP — Important notice</strong>
+      <span class="t-disclaimer">This tool is a research prototype developed for a master's dissertation on scenario-based loan affordability assessment in digital financial services. It is not financial advice. It does not perform credit scoring. It is not a bank decision. It does not approve or reject loan applications. Results are model-based estimates only. No personal data is collected or stored.</span>
+    </div>
+
+    <div class="btn-group">
+      <button class="btn-secondary t-print" onclick="window.print()">📄 Export / Print</button>
+      <button class="btn-primary t-restart" onclick="location.reload()">↺ Start over</button>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ===== GLOBALS ===== */
+let L='en';
+let SC=1;
+let state={
+  creditType:'microloan',
+  knowMonthly:'no',
+  knowTotal:'no',
+  salaryStable:'stable',
+  existingLoans:'no',
+  extraIncome:'not_sure',
+  largeExpense:'no',
+  supportMode:'light',
+  lateKnowledge:'not_sure',
+  fundSeparation:'not_sure',
+  reminderNeed:'yes',
+  autoPay:'not_sure',
+  newForOld:'no',
+  /* NEW fields */
+  creditPurpose:'essential',
+  penaltyKnowledge:'not_sure',
+  canDelayHandle:'not_sure'
+};
+let last=null;
+
+/* ===== TRANSLATIONS ===== */
+const T={
+en:{
+/* --- branch / scenario --- */
+branchHintNew:'Best if you want to check one new credit before taking it.',
+branchHintMore:'Best if you already pay other credits and want to understand total debt pressure.',
+/* --- support mode --- */
+supportT:'How much explanation do you want?',
+supportD:'This adapts the assistant mode. It does not affect credit approval.',
+modeLight:'Key numbers only',
+modeEducation:'Explain step by step',
+modeControl:'Show stronger warnings',
+/* --- control questions --- */
+controlT:'Control and transparency checks',
+controlD:'These questions are based on research findings: users benefit from understanding fees, payment timing, and debt usage.',
+lateQ:'Do you know what happens if you miss or delay a payment?',
+fundsQ:'Will your own money and borrowed money be clearly separated?',
+reminderQ:'Would a reminder before the payment date help you feel more in control?',
+autoPayQ:'Will the payment be taken automatically from your account?',
+newForOldQ:'Is this new credit needed to repay another credit?',
+/* NEW */
+penaltyQ:'Do you understand what fees or penalties apply if you miss or delay a payment?',
+delayQ:'Could you still make this payment if your salary is delayed by 3 days?',
+purposeQ:'Is this credit for an essential need or a non-urgent purchase?',
+purposeH:'This helps the assistant give a more relevant warning if needed.',
+purposeEssential:'Essential need',
+purposeNonUrgent:'Non-urgent purchase',
+/* --- existing load --- */
+existingLoadT:'Existing credit load.',
+existingLoadD:'Because you already have credits, the assistant will check total monthly debt pressure, not only the new payment.',
+/* --- mode metrics --- */
+modeM:'Assistant mode',lateM:'Late-payment awareness',fundsM:'Fund separation clarity',
+reminderM:'Reminder need',autoM:'Automatic payment',newForOldM:'New credit for old debt',
+/* --- reasons --- */
+rLateUnknown:'Late-payment consequences are unclear.',
+rFundsMixed:'Own and borrowed funds may not be clearly separated.',
+rAutoPay:'Automatic payment may create timing pressure.',
+rReminder:'A reminder before payment may be needed.',
+rNewForOld:'New loan may be used to repay another loan — high-risk debt cycle pattern.',
+rNonUrgent:'This credit may be for a non-urgent purchase.',
+rCannotDelay:'This payment may be difficult if salary is delayed by 3 days.',
+rPenaltyUnknown:'Penalty or fee consequences for late payment are unclear.',
+/* --- recs control --- */
+recControl1:'Set a calendar reminder before the payment date.',
+recControl2:'Keep personal money and borrowed funds clearly separated.',
+recControl3:'Check late-payment fees and consequences before confirming.',
+recMore1:'Look at total monthly debt pressure, not only the new payment.',
+recMore2:'Avoid using a new credit to repay old credit unless total cost is clearly lower.',
+recMore3:'Check all credit payments together stay within a comfortable share of income.',
+/* --- brand & intro --- */
+brandSub:'Can I afford this loan?',
+introTitle:'Check if this loan is affordable — now and in the long term',
+introText:'We help you understand whether a new loan may remain manageable over the full repayment period — not just next month.',
+intro1:'No names, phone numbers or card data collected.',
+intro2:'Calculations use only the data you enter here.',
+intro3:'You get a clear result: current affordability check + long-term projection.',
+intro4:'Explainable scoring — you see why each result was given.',
+b1:'No personal data',b2:'UZS only',b3:'Research MVP',b4:'Not a bank decision',b5:'Long-term scenario analysis',
+start:'Start check →',
+/* --- step labels --- */
+sitT:'What would you like to assess?',sitD:'Choose one of two options.',
+sc1T:'I want to take a new loan',sc1D:'Check whether the loan may remain manageable — this month and over the full term.',
+sc2T:'I already have loans and want another one',sc2D:'Check whether an additional loan may create too much repayment burden.',
+next:'Next →',back:'← Back',calc:'Calculate result',
+/* --- credit form --- */
+crTypeT:'What type of loan are you considering?',crTypeD:'Choose the closest option.',
+ct1:'Microloan',ct2:'Instalment plan',ct3:'Credit limit',ct4:'Deferred payment',ct5:'Other',
+otherType:'Please specify the credit type',
+crT:'Tell us about the loan',
+crD:'If you do not know the exact fee or total repayment, leave it empty. We will flag this as something to verify.',
+tip1S:'Tip:',tip1:'Approximate amounts are enough for a first check.',
+amtL:'Loan amount — how much do you want to borrow?',termL:'For how many months?',
+feeL:'Interest rate or fee, if known (%)',feeH:'Leave empty if you do not know.',
+pdL:'First payment date',
+knowMonthly:'Do you already know the monthly payment?',monthlyL:'Monthly payment amount',
+knowTotal:'Do you know the total repayment amount?',totalL:'Total repayment amount',
+yes:'Yes',no:'No',notSure:'Not sure',
+/* --- income form --- */
+incT:"Now let's look at your income",incD:'Do not include credit limits or borrowed money.',
+tip2S:'Important:',tip2:'Use only your own balance and expected income.',
+miL:'Monthly income / salary',sdL:'Expected next salary date',ownL:'Current own balance',
+salaryStable:'Does your salary usually arrive on the same date?',
+stable1:'Yes, usually',stable2:'Sometimes 1–3 days late',stable3:'Often delayed',stable4:'Irregular income',
+erQ:'Do you already have other monthly credit payments?',erL:'How much do you already pay per month?',
+extraIncome:'Could you receive additional income before the payment date?',maybe:'Maybe',
+bufferL:'Minimum balance you want to keep after repayment',
+/* --- expenses --- */
+expT:'What expenses do you need to cover before your next salary?',
+expD:'Start with essential expenses. You can add flexible expenses for better recommendations.',
+housing:'Housing / rent',food:'Food and daily needs',transport:'Transport and communication',otherEx:'Other essential expenses',
+flexT:'Flexible expenses',flexD:'Optional spending you could temporarily reduce.',show:'Show',hide:'Hide',
+ent:'Entertainment / eating out',shop:'Shopping / non-urgent purchases',sub:'Subscriptions',hobby:'Sports / hobbies',
+largeQ:'Do you expect any large one-off expense next month?',largeL:'Large expense amount',
+/* --- result --- */
+resultT:'Your result',score:'Affordability pressure score',
+/* 4 LEVELS */
+levelLow:'Low Pressure · Manageable',levelMod:'Moderate Pressure · Review Recommended',
+levelHigh:'High Pressure · Consider Delaying',levelCrit:'Critical Pressure · Strong Warning',
+/* level texts */
+lowText:'Based on the data you entered, this credit looks more manageable relative to your income and expenses.',
+modText:'Based on the data you entered, this credit may be possible, but there are factors that could create pressure. Consider the recommendations below before confirming.',
+highText:'Based on the data you entered, this credit may be difficult to manage without changes. It is better to adjust the terms or delay.',
+critText:'Based on the data you entered, this credit may create critical financial pressure. Taking it now carries significant risk. Please review all factors carefully before proceeding.',
+/* score legend */
+legendLow:'0–24 Low',legendMod:'25–49 Moderate',legendHigh:'50–74 High',legendCrit:'75+ Critical',
+/* --- summary labels --- */
+summary:'Financial summary',decision:'Recommended decision',why:'Why this result?',nextSteps:'Recommended next steps',
+mCredit:'Loan amount',mMonthly:'Est. monthly payment',mTotal:'Total repayment',
+mIncome:'Monthly income',mExisting:'Existing monthly payments',mExpenses:'Essential expenses',
+mFlex:'Flexible expenses',mLeft:'Est. money left',mBuffer:'Comfort buffer',mShare:'Share of income',
+/* --- decision texts (4 levels) --- */
+decLowM:'You may consider this credit if official terms match the data you entered.',
+decLowS:'This does not mean take it without checking. It means the payment looks more manageable given your income, expenses and salary date.',
+decModM:'Do not confirm yet. Reduce the pressure first.',
+decModS:'Try reducing flexible expenses, choosing a later payment date, reducing the amount, or verifying the total repayment.',
+decHighM:'It is better to delay or significantly reduce this credit now.',
+decHighS:'The payment may leave too little money before your next salary. Consider delaying, reducing the amount, or finding additional income first.',
+decCritM:'Strong warning: taking this credit now is likely too risky.',
+decCritS:'Based on your data, this credit creates critical pressure. If urgent, speak with a financial professional. Do not proceed based on this tool alone.',
+/* gap / shortage */
+gap:'Gap to comfort buffer',shortage:'Possible shortage',
+/* flex advice */
+flexAdvice:'If you reduce flexible expenses by about {AMOUNT}, the payment may become closer to your comfort level.',
+flexNoData:'You did not enter flexible expenses. Review non-essential spending such as entertainment, shopping, subscriptions or hobbies.',
+/* reasons */
+rBefore:'Payment date is before salary date.',rSame:'Payment and salary may be on the same day.',
+rHighRatio:'Monthly payment is high relative to income.',rDebt:'Existing credit payments increase total pressure.',
+rLowBalance:'Remaining balance may be below your comfort buffer.',rUnknownTotal:'Total repayment amount is unknown.',
+rSalary:'Salary date may be unstable.',rLarge:'Large one-off expense increases pressure.',
+/* recs low/med/high/crit */
+recLow1:'Verify the official total repayment amount before signing.',
+recLow2:'Confirm the payment date is after your salary date.',
+recLow3:'Keep money set aside for essential expenses.',
+recMed1:'Reduce flexible expenses for this period.',
+recMed2:'Try a smaller credit amount.',
+recMed3:'Ask for a payment date after your salary date.',
+recMed4:'Verify all fees and the total repayment amount.',
+recHigh1:'Delay this credit if it is not urgent.',
+recHigh2:'Reduce the credit amount significantly.',
+recHigh3:'Do not use a new loan only to repay old loans — this can increase total debt.',
+recHigh4:'Consider additional income sources before the payment date.',
+recHigh5:'Make sure essential expenses are covered first.',
+recCrit1:'Do not take this credit without professional financial advice.',
+recCrit2:'This level of debt pressure may lead to missed payments.',
+recCrit3:'If urgent, explore lower-cost alternatives.',
+recCrit4:'Delay and reassess when your financial situation improves.',
+/* personalized recs — triggered by specific user inputs */
+recTimingMove:'Your payment date is before your salary date. Move it to after your salary — this is often possible to request and directly removes timing risk.',
+recCheckTotalCost:'You did not confirm the total repayment amount. Check the official total cost including all fees before signing — it may be higher than expected.',
+recNewForOldStrong:'You may be taking this credit to repay another credit. This high-risk pattern can increase total debt. Explore other options first.',
+recFlexCut:'You entered {AMOUNT} in flexible expenses. Reducing these temporarily could directly improve your balance and make the payment more manageable.',
+recSalaryRisk:'Your salary timing may be unstable. Make sure your current balance can cover this payment even if salary arrives a few days late.',
+recBufferLow:'Your remaining balance may fall below your comfort buffer after payment. Keep a safety reserve for essential expenses.',
+/* --- AI REASONING section --- */
+aiTitle:'Assistant Explanation',
+aiSub:'Based only on the data you entered — not a bank decision',
+aiPrimary:'What affected the result most',
+aiChecks:'What to check before deciding',
+aiImprove:'What could improve the result',
+/* AI primary factor phrases */
+aiPTIHigh:'Based on the data you entered, the monthly payment represents {PCT} of your income — this is above the commonly advised limit of 30–35%. This is the main factor that raised your score.',
+aiPTIMod:'Based on the data you entered, the monthly payment represents {PCT} of your income. This may be manageable, but it leaves limited room for unexpected costs.',
+aiTimingBefore:'Based on the data you entered, the payment date is before your expected salary date. This means you may need to pay from your current balance before receiving new income — a key timing risk.',
+aiTimingSame:'Based on the data you entered, the payment date and salary date may coincide. If the salary is delayed even briefly, the payment could be difficult.',
+aiLeftNeg:'Based on the data you entered, your estimated balance after all payments and expenses may go below zero. This means the payment may not be fully covered from your current income and balance.',
+aiTDPHigh:'Based on the data you entered, your total monthly debt payments (existing + new) represent {PCT} of income. This combination may be too high.',
+aiNewForOld:'You indicated that this credit may be used to repay another credit. This is a high-risk pattern — it can lead to a cycle of debt. The total cost of borrowing may increase significantly.',
+aiNonUrgent:'This credit may be for a non-urgent purchase. This is a factor the assistant considers, as non-urgent credits taken under financial pressure carry higher risk.',
+aiManageable:'Based on the data you entered, no single factor is critically high. The result is influenced by a combination of moderate factors: income ratio, timing, and balance after payments.',
+/* AI check phrases */
+aiCheckTotal:'Before confirming, check the official total repayment amount — the full amount you will pay back, including all fees.',
+aiCheckTiming:'Before confirming, verify that the payment date is scheduled after your salary date. This can often be changed by requesting it.',
+aiCheckNewForOld:"Before confirming, check whether the total cost of this new credit is lower than the cost of the credit you are trying to repay. If it's not, this may increase your total debt.",
+aiCheckDelay:'Before confirming, consider what happens if your salary is delayed by 2–3 days. Do you have enough in your balance to cover the payment?',
+aiCheckPenalty:'Before confirming, check what fees or penalties apply if you miss or delay a payment. This information should be in the credit contract.',
+aiCheckGeneral:'Before confirming, read the credit contract carefully, especially the sections on fees, penalties, and early repayment.',
+aiCheckBuffer:'Before confirming, ensure you keep a safety buffer for essential expenses — not just the credit payment amount.',
+/* AI improve phrases */
+aiImproveFlex:'If you reduced flexible expenses by about {AMOUNT}, your estimated balance after payments would improve.',
+aiImproveTiming:'Requesting a payment date after your salary date would reduce timing risk significantly.',
+aiImproveAmount:'Reducing the credit amount would lower the monthly payment and the total repayment cost.',
+aiImproveTerm:'Taking a longer credit term would lower the monthly payment, but the total repayment cost would increase.',
+aiImproveBuffer:'Building a small emergency buffer before taking the credit would reduce risk from salary delays.',
+/* --- what-if --- */
+wi:'Try small changes — see how the result may shift',
+wiAmt:'Try a smaller loan amount',wiAmtD:'What if you borrowed less? Lower amount = lower monthly payment and total cost.',
+wiDate:'Try payment after salary date',wiDateD:'Moving the date after your salary could reduce timing pressure.',
+wiTerm:'Try a longer loan term',wiTermD:'More months = lower monthly payment, but higher total cost.',
+wiFlex:'Try reducing flexible expenses',wiFlexD:'How much could you cut from entertainment, shopping or subscriptions?',
+wiIncome:'Try adding extra income before payment date',wiIncomeD:'Freelance work, a sale, or a side job before the payment date?',
+test:'Test',
+/* --- disclaimer --- */
+disclTitle:'Research MVP — Important notice',
+disclaimer:'This tool is a research prototype developed for a master\'s dissertation on scenario-based loan affordability assessment in digital financial services. It is not financial advice. It does not perform credit scoring. It is not a bank decision. It does not approve or reject loan applications. Results are model-based estimates only. No personal data is collected or stored.',
+/* --- other --- */
+print:'📄 Export / Print',restart:'↺ Start over',
+
+/* --- long-term projection --- */
+ltTitle:'Long-Term Loan Burden Projection',
+ltSub:'How may this loan affect your finances over the full repayment period?',
+ltPess:'📉 Pessimistic',ltBase:'📊 Baseline',ltOpt:'📈 Optimistic',
+ltLow:'Low burden',ltMod:'Moderate burden',ltHigh:'High burden',ltCrit:'Critical burden',
+ltAvgPTI:'Avg payment share',ltMinCash:'Min free cash',ltHighMonths:'High/Critical months',ltOverall:'Long-term result',
+ltResLow:'The loan appears manageable over the full term under this scenario. Monitor inflation, income growth and payment timing.',
+ltResMod:'The loan creates moderate long-term pressure under this scenario. Consider reducing the amount or improving income before committing.',
+ltResHigh:'The loan is likely to become financially burdensome over time under this scenario. Reducing the loan amount or delaying is strongly advised.',
+ltResCrit:'The loan creates critical long-term burden under this scenario. The repayment may become unmanageable in later months.',
+ltNote:'Projection based on scenario assumptions for income growth and inflation. This is a model-based estimate, not a bank forecast.',
+ltM:'month',
+parsed:'Parsed',missing:'Please fill in:',creditAmount:'loan amount',term:'loan term',paymentDate:'payment date',income:'monthly income',salaryDate:'salary date'
+},
+
+ru:{
+branchHintNew:'Подходит, если вы хотите проверить один новый кредит перед оформлением.',
+branchHintMore:'Подходит, если у вас уже есть выплаты и нужно понять общую долговую нагрузку.',
+supportT:'Сколько объяснений вам нужно?',
+supportD:'Это помогает адаптировать режим ассистента. Это не влияет на одобрение кредита.',
+modeLight:'Только ключевые цифры',
+modeEducation:'Объяснять шаг за шагом',
+modeControl:'Показать больше предупреждений',
+controlT:'Проверки контроля и прозрачности',
+controlD:'Эти вопросы основаны на результатах исследований: пользователям важно понимать комиссии, сроки платежей и использование заёмных средств.',
+lateQ:'Вы знаете, что будет при просрочке или задержке платежа?',
+fundsQ:'Ваши личные деньги и заёмные средства будут чётко разделены?',
+reminderQ:'Помогло бы вам напоминание перед датой платежа?',
+autoPayQ:'Платёж будет списываться автоматически с вашего счёта?',
+newForOldQ:'Этот новый кредит нужен, чтобы закрыть другой кредит?',
+penaltyQ:'Вы понимаете, какие комиссии или штрафы применяются при просрочке или задержке платежа?',
+delayQ:'Сможете ли вы оплатить этот платёж, если зарплата задержится на 3 дня?',
+purposeQ:'Этот кредит для обязательной нужды или необязательной покупки?',
+purposeH:'Это помогает ассистенту дать более актуальное предупреждение при необходимости.',
+purposeEssential:'Обязательная нужда',
+purposeNonUrgent:'Необязательная покупка',
+existingLoadT:'Текущая кредитная нагрузка.',
+existingLoadD:'Так как у вас уже есть кредиты, ассистент проверит общую ежемесячную долговую нагрузку.',
+modeM:'Режим ассистента',lateM:'Осведомлённость о просрочках',fundsM:'Разделение средств',
+reminderM:'Нужны напоминания',autoM:'Автоматическое списание',newForOldM:'Новый кредит для старого долга',
+rLateUnknown:'Последствия просрочки неясны.',
+rFundsMixed:'Личные и заёмные средства могут быть плохо разделены.',
+rAutoPay:'Автоматическое списание может создать риск по датам.',
+rReminder:'Напоминание перед платежом может повысить контроль.',
+rNewForOld:'Новый кредит может использоваться для закрытия старого долга.',
+rNonUrgent:'Этот кредит может быть для необязательной покупки.',
+rCannotDelay:'Этот платёж может быть затруднён при задержке зарплаты на 3 дня.',
+rPenaltyUnknown:'Последствия штрафов за просрочку не ясны.',
+recControl1:'Включите напоминание или поставьте уведомление в календаре перед датой платежа.',
+recControl2:'Держите личные деньги и заёмные средства визуально разделёнными.',
+recControl3:'Уточните последствия просрочки до подтверждения.',
+recMore1:'Смотрите на общую ежемесячную долговую нагрузку, а не только на новый платёж.',
+recMore2:'Не закрывайте старый кредит новым, если итоговая стоимость не ниже.',
+recMore3:'Проверьте, чтобы все кредитные платежи вместе оставались в комфортной доле дохода.',
+brandSub:'Смогу ли я позволить себе этот кредит?',
+introTitle:'Проверьте, можете ли вы позволить себе этот кредит до зарплаты',
+introText:'Мы поможем понять, вписывается ли новый кредит в ваш доход, текущие кредиты, расходы и дату зарплаты.',
+intro1:'Без имён, телефонов и данных карты.',
+intro2:'Расчёт использует только данные, которые вы вводите.',
+intro3:'Вы получите чёткую рекомендацию: рассмотреть, скорректировать или отложить.',
+intro4:'Объяснимый скоринг — вы увидите, почему был дан такой результат.',
+b1:'Без личных данных',b2:'Только UZS',b3:'Research MVP',b4:'Не решение банка',b5:'Долгосрочный сценарный анализ',
+start:'Начать проверку →',
+sitT:'Что вы хотите проверить?',sitD:'Выберите один из двух вариантов.',
+sc1T:'Я хочу взять новый кредит',sc1D:'Проверим, сможете ли вы оплатить будущий платёж до следующей зарплаты.',
+sc2T:'У меня уже есть кредиты, и я хочу взять ещё один',sc2D:'Проверим, не создаст ли ещё один платёж слишком большую нагрузку.',
+next:'Далее →',back:'← Назад',calc:'Рассчитать результат',
+crTypeT:'Какой кредит вы хотите взять?',crTypeD:'Выберите ближайший вариант.',
+ct1:'Микрозайм',ct2:'Рассрочка',ct3:'Кредитный лимит',ct4:'Отложенный платёж',ct5:'Другое',
+otherType:'Укажите тип кредита',
+crT:'Расскажите о кредите',
+crD:'Если вы не знаете точную комиссию или итоговую сумму, оставьте поле пустым. Мы отметим это как пункт для проверки.',
+tip1S:'Подсказка:',tip1:'Для первой проверки достаточно примерных сумм.',
+amtL:'Какую сумму вы хотите взять или потратить?',termL:'На сколько месяцев?',
+feeL:'Процентная ставка или комиссия, если знаете (%)',feeH:'Если не знаете, оставьте пустым.',
+pdL:'Дата первого платежа',
+knowMonthly:'Вы уже знаете ежемесячный платёж?',monthlyL:'Сумма ежемесячного платежа',
+knowTotal:'Вы знаете итоговую сумму возврата?',totalL:'Итоговая сумма возврата',
+yes:'Да',no:'Нет',notSure:'Не знаю',
+incT:'Теперь посмотрим на ваш доход',incD:'Не включайте кредитные лимиты или заёмные деньги.',
+tip2S:'Важно:',tip2:'Указывайте только свои деньги и ожидаемый доход.',
+miL:'Ежемесячный доход / зарплата',sdL:'Ожидаемая дата следующей зарплаты',ownL:'Текущий собственный баланс',
+salaryStable:'Зарплата обычно приходит в один и тот же день?',
+stable1:'Да, обычно',stable2:'Иногда задерживается на 1–3 дня',stable3:'Часто задерживается',stable4:'Нерегулярный доход',
+erQ:'У вас уже есть другие ежемесячные выплаты по кредитам?',erL:'Сколько вы уже платите в месяц?',
+extraIncome:'Может ли появиться дополнительный доход до даты платежа?',maybe:'Возможно',
+bufferL:'Минимальный остаток, который вы хотите сохранить после платежа',
+expT:'Какие расходы нужно покрыть до следующей зарплаты?',
+expD:'Начните с обязательных расходов. Для лучших рекомендаций добавьте гибкие расходы.',
+housing:'Жильё / аренда',food:'Еда и ежедневные расходы',transport:'Транспорт и связь',otherEx:'Другие обязательные расходы',
+flexT:'Гибкие расходы',flexD:'Необязательные траты, которые можно временно сократить.',show:'Показать',hide:'Скрыть',
+ent:'Развлечения / кафе',shop:'Шопинг / необязательные покупки',sub:'Подписки',hobby:'Спорт / хобби',
+largeQ:'Ожидаются ли крупные разовые расходы в следующем месяце?',largeL:'Сумма крупного расхода',
+resultT:'Ваш результат',score:'Оценка финансовой нагрузки',
+levelLow:'Низкая нагрузка · Управляемо',levelMod:'Умеренная нагрузка · Рекомендуется пересмотр',
+levelHigh:'Высокая нагрузка · Рекомендуется отложить',levelCrit:'Критическая нагрузка · Серьёзное предупреждение',
+lowText:'По введённым вам данным, этот кредит выглядит более управляемым относительно вашего дохода и расходов.',
+modText:'По введённым вам данным, этот кредит возможен, но есть факторы, которые могут создать нагрузку. Рассмотрите рекомендации ниже.',
+highText:'По введённым вам данным, этот кредит может быть сложным без корректировок. Лучше изменить условия или отложить.',
+critText:'По введённым вам данным, этот кредит может создать критическую финансовую нагрузку. Принятие его сейчас несёт значительный риск.',
+legendLow:'0–24 Низкая',legendMod:'25–49 Умеренная',legendHigh:'50–74 Высокая',legendCrit:'75+ Критическая',
+summary:'Финансовая сводка',decision:'Рекомендуемое решение',why:'Почему такой результат?',nextSteps:'Рекомендуемые действия',
+mCredit:'Сумма кредита',mMonthly:'Прим. ежемесячный платёж',mTotal:'Итоговая сумма возврата',
+mIncome:'Ежемесячный доход',mExisting:'Текущие выплаты по кредитам',mExpenses:'Обязательные расходы',
+mFlex:'Гибкие расходы',mLeft:'Прим. остаток',mBuffer:'Комфортный остаток',mShare:'Доля от дохода',
+decLowM:'Вы можете рассматривать этот кредит, если официальные условия совпадают с введёнными данными.',
+decLowS:'Это не значит "берите без проверки". Это значит, что платёж выглядит более управляемым.',
+decModM:'Пока не подтверждайте. Сначала снизьте нагрузку.',
+decModS:'Попробуйте сократить гибкие расходы, выбрать более позднюю дату платежа, уменьшить сумму или уточнить итоговую сумму.',
+decHighM:'Сейчас лучше отложить или значительно уменьшить этот кредит.',
+decHighS:'Платёж может оставить слишком мало денег до следующей зарплаты.',
+decCritM:'Серьёзное предупреждение: принимать этот кредит сейчас, вероятно, слишком рискованно.',
+decCritS:'По вашим данным, этот кредит создаёт критическую нагрузку. Если это срочно, проконсультируйтесь с финансовым специалистом.',
+gap:'Нехватка до комфортного остатка',shortage:'Возможная нехватка',
+flexAdvice:'Если сократить гибкие расходы примерно на {AMOUNT}, платёж может стать ближе к комфортному уровню.',
+flexNoData:'Вы не указали гибкие расходы. Пересмотрите необязательные траты: развлечения, шопинг, подписки или хобби.',
+rBefore:'Дата платежа раньше даты зарплаты.',rSame:'Платёж и зарплата могут быть в один день.',
+rHighRatio:'Ежемесячный платёж высокий относительно дохода.',rDebt:'Текущие выплаты увеличивают нагрузку.',
+rLowBalance:'Остаток ниже комфортного запаса.',rUnknownTotal:'Итоговая сумма возврата неизвестна.',
+rSalary:'Дата зарплаты может быть нестабильной.',rLarge:'Крупный разовый расход увеличивает нагрузку.',
+recLow1:'Проверьте официальную итоговую сумму возврата перед подписанием.',
+recLow2:'Убедитесь, что дата платежа после зарплаты.',
+recLow3:'Оставьте деньги на обязательные расходы.',
+recMed1:'Сократите гибкие расходы на этот период.',
+recMed2:'Попробуйте меньшую сумму кредита.',
+recMed3:'Попросите дату платежа после зарплаты.',
+recMed4:'Проверьте все комиссии и итоговую сумму.',
+recHigh1:'Отложите кредит, если он не срочный.',recHigh2:'Значительно уменьшите сумму кредита.',
+recHigh3:'Не используйте новый кредит только для закрытия старых.',
+recHigh4:'Рассмотрите дополнительный доход до даты платежа.',recHigh5:'Сначала закройте обязательные расходы.',
+recCrit1:'Не берите этот кредит без консультации с финансовым специалистом.',
+recCrit2:'Такой уровень долговой нагрузки может привести к просрочкам.',
+recCrit3:'Если это срочно, рассмотрите альтернативы с меньшей стоимостью.',
+recCrit4:'Отложите и пересмотрите, когда финансовая ситуация улучшится.',
+/* персонализированные рекомендации */
+recTimingMove:'Дата платежа раньше зарплаты. Перенесите дату на после зарплаты — это часто можно запросить и это сразу устраняет риск по срокам.',
+recCheckTotalCost:'Вы не подтвердили итоговую сумму возврата. Проверьте официальную итоговую стоимость включая все комиссии перед подписанием — она может быть выше ожидаемой.',
+recNewForOldStrong:'Вы можете брать этот кредит, чтобы погасить другой. Это высокорискованная схема, которая может увеличить общий долг. Сначала изучите другие варианты.',
+recFlexCut:'Вы указали {AMOUNT} в гибких расходах. Временное сокращение этих трат может напрямую улучшить ваш остаток.',
+recSalaryRisk:'Ваша зарплата может приходить нестабильно. Убедитесь, что текущего баланса хватит на платёж даже при задержке зарплаты.',
+recBufferLow:'После платежа остаток может упасть ниже комфортного запаса. Сохраните резерв для обязательных расходов.',
+aiTitle:'Объяснение ассистента',
+aiSub:'Только на основе введённых вами данных — не решение банка',
+aiPrimary:'Что повлияло на результат больше всего',
+aiChecks:'Что проверить перед принятием решения',
+aiImprove:'Что могло бы улучшить результат',
+aiPTIHigh:'По введённым данным, ежемесячный платёж составляет {PCT} от дохода — это выше рекомендуемого предела 30–35%. Это основной фактор, повысивший оценку.',
+aiPTIMod:'По введённым данным, ежемесячный платёж составляет {PCT} от дохода. Это может быть управляемым, но оставляет мало места для непредвиденных расходов.',
+aiTimingBefore:'По введённым данным, дата платежа раньше ожидаемой даты зарплаты. Это означает, что платёж, возможно, придётся делать из текущего баланса — ключевой риск по срокам.',
+aiTimingSame:'По введённым данным, дата платежа и дата зарплаты могут совпасть. Даже небольшая задержка зарплаты может осложнить платёж.',
+aiLeftNeg:'По введённым данным, оценочный остаток после всех платежей и расходов может уйти в минус.',
+aiTDPHigh:'По введённым данным, общие ежемесячные выплаты по долгам составляют {PCT} дохода. Такое сочетание может быть слишком высоким.',
+aiNewForOld:'Вы указали, что этот кредит может быть использован для погашения другого. Это высокорискованная схема, которая может привести к долговой ловушке.',
+aiNonUrgent:'Этот кредит может быть для необязательной покупки. Ассистент учитывает это, так как необязательные кредиты при финансовом давлении несут больший риск.',
+aiManageable:'По введённым данным, ни один фактор не является критически высоким. Результат обусловлен сочетанием умеренных факторов: доля дохода, сроки и остаток.',
+aiCheckTotal:'Перед подтверждением проверьте официальную итоговую сумму возврата — полную сумму, которую вы выплатите, включая все комиссии.',
+aiCheckTiming:'Перед подтверждением убедитесь, что дата платежа назначена после даты зарплаты. Часто это можно изменить по запросу.',
+aiCheckNewForOld:'Перед подтверждением проверьте, что итоговая стоимость нового кредита ниже, чем текущего. Если нет, это может увеличить общий долг.',
+aiCheckDelay:'Перед подтверждением подумайте, что будет, если зарплата задержится на 2–3 дня. Хватит ли баланса на платёж?',
+aiCheckPenalty:'Перед подтверждением узнайте, какие штрафы применяются при просрочке платежа. Это должно быть в договоре.',
+aiCheckGeneral:'Перед подтверждением внимательно прочитайте кредитный договор, особенно разделы о комиссиях, штрафах и досрочном погашении.',
+aiCheckBuffer:'Перед подтверждением убедитесь, что у вас есть резервный запас для обязательных расходов.',
+aiImproveFlex:'Если сократить гибкие расходы примерно на {AMOUNT}, оценочный остаток после платежей улучшится.',
+aiImproveTiming:'Запрос даты платежа после даты зарплаты значительно снизит риск по срокам.',
+aiImproveAmount:'Уменьшение суммы кредита снизит ежемесячный платёж и итоговую стоимость.',
+aiImproveTerm:'Более длинный срок кредита снизит ежемесячный платёж, но увеличит итоговую стоимость.',
+aiImproveBuffer:'Создание небольшого резерва до взятия кредита снизит риск от задержки зарплаты.',
+wi:'Попробуйте небольшие изменения — посмотрите, как может измениться результат',
+wiAmt:'Попробовать меньшую сумму',wiAmtD:'Что если занять меньше?',
+wiDate:'Попробовать дату платежа после зарплаты',wiDateD:'Перенос даты после зарплаты может снизить риск по срокам.',
+wiTerm:'Попробовать более длинный срок',wiTermD:'Больше месяцев = меньший платёж, но выше итоговая стоимость.',
+wiFlex:'Попробовать сократить гибкие расходы',wiFlexD:'Сколько можно сэкономить на развлечениях, шопинге или подписках?',
+wiIncome:'Попробовать добавить доход до даты платежа',wiIncomeD:'Подработка, продажа или дополнительный доход до платежа?',
+test:'Проверить',
+disclTitle:'Research MVP — Важное уведомление',
+disclaimer:'Этот инструмент является исследовательским прототипом, созданным для диссертации об ответственном заимствовании в цифровых финансовых услугах. Это не финансовый совет, не кредитный скоринг и не решение банка. Инструмент использует только данные, которые вы вводите в этой сессии. Личные идентификаторы не собираются и не хранятся.',
+print:'📄 Экспорт / Печать',restart:'↺ Начать заново',
+
+/* --- долгосрочная проекция --- */
+ltTitle:'Долгосрочный прогноз нагрузки по займу',
+ltSub:'Как этот займ может влиять на ваши финансы на протяжении всего срока?',
+ltPess:'📉 Пессимистичный',ltBase:'📊 Базовый',ltOpt:'📈 Оптимистичный',
+ltLow:'Низкая нагрузка',ltMod:'Умеренная нагрузка',ltHigh:'Высокая нагрузка',ltCrit:'Критическая нагрузка',
+ltAvgPTI:'Сред. доля дохода',ltMinCash:'Мин. остаток',ltHighMonths:'Месяцев с высокой нагрузкой',ltOverall:'Долгосрочный итог',
+ltResLow:'При данном сценарии займ выглядит управляемым на весь срок. Следите за инфляцией и доходами.',
+ltResMod:'При данном сценарии займ создаёт умеренное давление. Рекомендуется уменьшить сумму или улучшить финансовое положение.',
+ltResHigh:'При данном сценарии займ, вероятно, станет финансово обременительным. Рекомендуется уменьшить сумму или отложить оформление.',
+ltResCrit:'При данном сценарии займ создаёт критическую нагрузку. Платежи в поздние месяцы могут стать неуправляемыми.',
+ltNote:'Прогноз основан на предположениях о росте дохода и инфляции. Это модельная оценка, а не банковский прогноз.',
+ltM:'мес.',
+parsed:'Распознано',missing:'Заполните:',creditAmount:'сумму кредита',term:'срок кредита',paymentDate:'дату платежа',income:'ежемесячный доход',salaryDate:'дату зарплаты'
+},
+
+uz:{
+branchHintNew:"Bitta yangi kreditni olishdan oldin tekshirish uchun mos.",
+branchHintMore:"Sizda kredit to'lovlari bor bo'lsa, umumiy qarz yuklamasini tushunish uchun mos.",
+supportT:"Qancha tushuntirish kerak?",
+supportD:"Bu assistent rejimini moslashtiradi. Kredit tasdig'iga ta'sir qilmaydi.",
+modeLight:"Faqat asosiy raqamlar",
+modeEducation:"Bosqichma-bosqich tushuntirish",
+modeControl:"Ko'proq ogohlantirishlar",
+controlT:"Nazorat va shaffoflik tekshiruvlari",
+controlD:"Bu savollar tadqiqot xulosalariga asoslangan: foydalanuvchilar komissiya, to'lov sanasi va qarz foydalanishni tushunishi kerak.",
+lateQ:"To'lov kechiksa yoki o'tkazib yuborilsa nima bo'lishini bilasizmi?",
+fundsQ:"Shaxsiy pullaringiz va qarz mablag'laringiz aniq ajratilganmi?",
+reminderQ:"To'lov sanasidan oldin eslatma nazorat qilishga yordam beradimi?",
+autoPayQ:"To'lov hisobingizdan avtomatik olinadimi?",
+newForOldQ:"Bu yangi kredit boshqa kreditni to'lash uchunmi?",
+penaltyQ:"To'lov kechiksa qanday jarimalar qo'llanilishini tushunasizmi?",
+delayQ:"Agar ish haqi 3 kun kechiksa, bu to'lovni amalga oshira olasizmi?",
+purposeQ:"Bu kredit zarur ehtiyoj uchunmi yoki shoshilmagan xarid uchunmi?",
+purposeH:"Bu assistent tegishli ogohlantirish berishi uchun yordam beradi.",
+purposeEssential:"Zarur ehtiyoj",
+purposeNonUrgent:"Shoshilmagan xarid",
+existingLoadT:"Joriy kredit yuklamasi.",
+existingLoadD:"Sizda allaqachon kreditlar bo'lgani uchun assistent umumiy oylik qarz yuklamasini tekshiradi.",
+modeM:"Assistent rejimi",lateM:"Kechikish haqida xabardorlik",fundsM:"Mablag' ajratish",
+reminderM:"Eslatma kerakmi",autoM:"Avtomatik to'lov",newForOldM:"Yangi kredit eski qarz uchun",
+rLateUnknown:"Kechikish oqibatlari noaniq.",
+rFundsMixed:"Shaxsiy va qarz mablag'lari yaxshi ajratilmagan bo'lishi mumkin.",
+rAutoPay:"Avtomatik to'lov sana bo'yicha xavf tug'dirishi mumkin.",
+rReminder:"To'lovdan oldin eslatma kerak bo'lishi mumkin.",
+rNewForOld:"Yangi kredit eski kreditni to'lash uchun ishlatilishi mumkin.",
+rNonUrgent:"Bu kredit shoshilmagan xarid uchun bo'lishi mumkin.",
+rCannotDelay:"Ish haqi 3 kun kechiksa bu to'lov qiyinlashishi mumkin.",
+rPenaltyUnknown:"Kechikish uchun jarima oqibatlari noaniq.",
+recControl1:"To'lov sanasidan oldin kalendar eslatmasi o'rnating.",
+recControl2:"Shaxsiy va qarz mablag'laringizni aniq ajrating.",
+recControl3:"Tasdiqlashdan oldin kechikish jarimalari haqida bilib oling.",
+recMore1:"Faqat yangi to'lovni emas, umumiy oylik qarz yuklamasiga qarang.",
+recMore2:"Agar umumiy xarajat pastroq bo'lmasa yangi kredit bilan eskisini yopmang.",
+recMore3:"Barcha kredit to'lovlari birgalikda daromadning qulay ulushida qolishini tekshiring.",
+brandSub:"Bu kreditni to'lay olaman?",
+introTitle:"Kreditning qulayligini hozir va uzoq muddatda baholang",
+introText:"Yangi kredit daromad, joriy kreditlar, xarajatlar va ish haqi sanasiga mos kelishini tushunishga yordam beramiz.",
+intro1:"Ism, telefon yoki karta ma'lumotlari to'planmaydi.",
+intro2:"Hisob-kitob faqat kiritgan ma'lumotlaringizdan foydalanadi.",
+intro3:"Aniq tavsiya olasiz: ko'rib chiqish, sozlash yoki kechiktirish.",
+intro4:"Tushuntirilgan skoring — natija nima uchun berilganini ko'rasiz.",
+b1:"Shaxsiy ma'lumot yo'q",b2:"Faqat UZS",b3:"Tadqiqot MVP",b4:"Bank qarori emas",b5:"Uzoq muddatli stsenariy tahlili",
+start:"Tekshirishni boshlash →",
+sitT:"Nima tekshirmoqchisiz?",sitD:"Ikki variantdan birini tanlang.",
+sc1T:"Men yangi kredit olmoqchiman",sc1D:"Keyingi ish haygacha kelajak to'lov boshqarib bo'ladimi tekshiramiz.",
+sc2T:"Menda kreditlar bor va yana bittasini olmoqchiman",sc2D:"Yana bir to'lov haddan ziyod bosim yaratadimi tekshiramiz.",
+next:"Keyingisi →",back:"← Ortga",calc:"Natijani hisoblash",
+crTypeT:"Qanday kredit ko'rib chiqyapsiz?",crTypeD:"Eng yaqin variantni tanlang.",
+ct1:"Mikroquarz",ct2:"Muddatli to'lov",ct3:"Kredit limiti",ct4:"Kechiktirilgan to'lov",ct5:"Boshqa",
+otherType:"Kredit turini ko'rsating",
+crT:"Kredit haqida ayting",
+crD:"Aniq komissiya yoki jami to'lov miqdori noma'lum bo'lsa, bo'sh qoldiring. Bu tekshirish uchun bayroq sifatida ko'rsatiladi.",
+tip1S:"Maslahat:",tip1:"Birinchi tekshirish uchun taxminiy miqdorlar yetarli.",
+amtL:"Qancha qarz olmoqchi yoki sarflamoqchisiz?",termL:"Necha oyga?",
+feeL:"Foiz stavkasi yoki komissiya, agar bilsangiz (%)",feeH:"Bilmasangiz bo'sh qoldiring.",
+pdL:"Birinchi to'lov sanasi",
+knowMonthly:"Oylik to'lovni allaqachon bilasizmi?",monthlyL:"Oylik to'lov miqdori",
+knowTotal:"Jami qaytarish miqdorini bilasizmi?",totalL:"Jami qaytarish miqdori",
+yes:"Ha",no:"Yo'q",notSure:"Bilmayman",
+incT:"Endi daromadingizga qaraylik",incD:"Kredit limiti yoki qarz mablag'larini kiritmang.",
+tip2S:"Muhim:",tip2:"Faqat o'z pulingiz va kutilayotgan daromadingizni kiriting.",
+miL:"Oylik daromad / ish haqi",sdL:"Kutilayotgan keyingi ish haqi sanasi",ownL:"Joriy shaxsiy balans",
+salaryStable:"Ish haqi odatda bir xil kunda keladimi?",
+stable1:"Ha, odatda",stable2:"Ba'zan 1-3 kun kechikadi",stable3:"Ko'pincha kechikadi",stable4:"Tartibsiz daromad",
+erQ:"Sizda boshqa oylik kredit to'lovlari bormi?",erL:"Oyiga qancha to'layapsiz?",
+extraIncome:"To'lov sanasidan oldin qo'shimcha daromad olish mumkinmi?",maybe:"Ehtimol",
+bufferL:"To'lovdan keyin saqlamoqchi bo'lgan minimal balans",
+expT:"Keyingi ish haygacha qanday xarajatlarni qoplash kerak?",
+expD:"Majburiy xarajatlardan boshlang. Yaxshiroq tavsiyalar uchun moslashuvchan xarajatlarni qo'shing.",
+housing:"Uy-joy / ijara",food:"Oziq-ovqat va kundalik ehtiyojlar",transport:"Transport va aloqa",otherEx:"Boshqa majburiy xarajatlar",
+flexT:"Moslashuvchan xarajatlar",flexD:"Vaqtincha kamaytirishingiz mumkin bo'lgan ixtiyoriy xarajatlar.",show:"Ko'rsatish",hide:"Yashirish",
+ent:"Ko'ngil ochar / restoran",shop:"Xarid / shoshilmagan xaridlar",sub:"Obunalar",hobby:"Sport / ​​hobbilar",
+largeQ:"Keyingi oyda katta bir martalik xarajat kutilmoqdami?",largeL:"Katta xarajat miqdori",
+resultT:"Natijangiz",score:"Moliyaviy bosim bahosi",
+levelLow:"Past bosim · Boshqarishga yaroqli",levelMod:"O'rtacha bosim · Ko'rib chiqish tavsiya etiladi",
+levelHigh:"Yuqori bosim · Kechiktirishni ko'rib chiqing",levelCrit:"Kritik bosim · Kuchli ogohlantirish",
+lowText:"Kiritgan ma'lumotlaringizga ko'ra, bu kredit daromad va xarajatlaringizga nisbatan boshqarish mumkindek ko'rinadi.",
+modText:"Kiritgan ma'lumotlaringizga ko'ra, bu kredit mumkin, lekin bosim yaratishi mumkin bo'lgan omillar bor. Tasdiqlashdan oldin quyidagi tavsiyalarni ko'rib chiqing.",
+highText:"Kiritgan ma'lumotlaringizga ko'ra, bu kreditni o'zgartirishlarsiz boshqarish qiyin bo'lishi mumkin. Shartlarni o'zgartirish yoki kechiktirish yaxshiroq.",
+critText:"Kiritgan ma'lumotlaringizga ko'ra, bu kredit kritik moliyaviy bosim yaratishi mumkin. Hozir olish sezilarli xavf tug'diradi.",
+legendLow:"0–24 Past",legendMod:"25–49 O'rtacha",legendHigh:"50–74 Yuqori",legendCrit:"75+ Kritik",
+summary:"Moliyaviy ma'lumotnoma",decision:"Tavsiya etilgan qaror",why:"Nega bunday natija?",nextSteps:"Tavsiya etilgan keyingi qadamlar",
+mCredit:"Kredit miqdori",mMonthly:"Taxm. oylik to'lov",mTotal:"Jami qaytarish",
+mIncome:"Oylik daromad",mExisting:"Mavjud oylik to'lovlar",mExpenses:"Majburiy xarajatlar",
+mFlex:"Moslashuvchan xarajatlar",mLeft:"Taxm. qolgan mablag'",mBuffer:"Qulay balans",mShare:"Daromaddan ulushi",
+decLowM:"Agar rasmiy shartlar kiritilgan ma'lumotlarga mos kelsa, bu kreditni ko'rib chiqishingiz mumkin.",
+decLowS:"Bu 'tekshirishmay oling' degani emas. Bu to'lov daromad, xarajatlar va ish haqi sanasiga nisbatan boshqarish mumkindek ko'rinadi.",
+decModM:"Hali tasdiqlamang. Avval bosimni kamaytiring.",
+decModS:"Moslashuvchan xarajatlarni qisqartirishga, keyinroq to'lov sanasi tanlashga, miqdorni kamaytirishga yoki jami to'lovni tekshirishga harakat qiling.",
+decHighM:"Hozir bu kreditni kechiktirish yoki sezilarli kamaytirish yaxshiroq.",
+decHighS:"To'lov keyingi ish haygacha juda kam mablag' qoldirishi mumkin.",
+decCritM:"Kuchli ogohlantirish: hozir bu kreditni olish juda xavfli.",
+decCritS:"Ma'lumotlaringizga ko'ra bu kredit kritik bosim yaratadi. Shoshilinch bo'lsa moliya mutaxassisi bilan maslahatlashing.",
+gap:"Qulay balansga yetishmovchilik",shortage:"Mumkin bo'lgan yetishmovchilik",
+flexAdvice:"Moslashuvchan xarajatlarni taxminan {AMOUNT} ga qisqartirsangiz, to'lov qulay darajaga yaqinlashishi mumkin.",
+flexNoData:"Moslashuvchan xarajatlarni kiritmadingiz. Ko'ngil ochar, xarid, obunalar yoki hobbi kabi ixtiyoriy xarajatlarni ko'rib chiqing.",
+rBefore:"To'lov sanasi ish haqi sanasidan oldin.",rSame:"To'lov va ish haqi bir kunda bo'lishi mumkin.",
+rHighRatio:"Oylik to'lov daromadga nisbatan yuqori.",rDebt:"Mavjud kredit to'lovlari umumiy bosimni oshiradi.",
+rLowBalance:"Qolgan balans qulay zaxiradan past bo'lishi mumkin.",rUnknownTotal:"Jami qaytarish miqdori noma'lum.",
+rSalary:"Ish haqi sanasi beqaror bo'lishi mumkin.",rLarge:"Katta bir martalik xarajat bosimni oshiradi.",
+recLow1:"Imzolashdan oldin rasmiy jami qaytarish miqdorini tekshiring.",
+recLow2:"To'lov sanasi ish haqidan keyin ekanligini tasdiqlang.",
+recLow3:"Majburiy xarajatlar uchun mablag' ajrating.",
+recMed1:"Bu davr uchun moslashuvchan xarajatlarni qisqartiring.",
+recMed2:"Kamroq kredit miqdorini sinab ko'ring.",
+recMed3:"Ish haqidan keyingi to'lov sanasini so'rang.",
+recMed4:"Barcha komissiyalar va jami to'lovni tekshiring.",
+recHigh1:"Shoshilinch bo'lmasa kreditni kechiktiring.",recHigh2:"Kredit miqdorini sezilarli kamaytiring.",
+recHigh3:"Faqat eski to'lovlarni yopish uchun yangi kredit olmang.",
+recHigh4:"To'lov sanasidan oldin qo'shimcha daromad manbalarini ko'rib chiqing.",recHigh5:"Avval majburiy xarajatlarni qoplang.",
+recCrit1:"Moliyaviy mutaxassisga maslahatsiz bu kreditni olmang.",
+recCrit2:"Bu darajadagi qarz yuklamasi to'lovlarni o'tkazib yuborishga olib kelishi mumkin.",
+recCrit3:"Shoshilinch bo'lsa kamroq xarajatli muqobillarni ko'rib chiqing.",
+recCrit4:"Moliyaviy vaziyat yaxshilanganda kechiktiring va qayta baholang.",
+/* shaxsiylashtirilgan tavsiyalar */
+recTimingMove:"To'lov sanasi ish haqi sanasidan oldin. Uni ish haqidan keyingi sanaga o'tkazing — bu ko'pincha so'rov bilan mumkin va sana xavfini yo'q qiladi.",
+recCheckTotalCost:"Jami qaytarish miqdorini tasdiqlamadingiz. Imzolashdan oldin barcha komissiyalar bilan rasmiy umumiy xarajatni tekshiring — u kutilganidan yuqori bo'lishi mumkin.",
+recNewForOldStrong:"Siz bu kreditni boshqa kreditni to'lash uchun olayotgan bo'lishingiz mumkin. Bu yuqori xavfli holat umumiy qarzni oshirishi mumkin. Avval boshqa variantlarni o'rganing.",
+recFlexCut:"Siz {AMOUNT} moslashuvchan xarajatlar kiritdingiz. Ularni vaqtincha qisqartirish balansni to'g'ridan-to'g'ri yaxshilashi mumkin.",
+recSalaryRisk:"Ish haqi vaqti beqaror bo'lishi mumkin. Ish haqi bir necha kun kechiksa ham joriy balans bu to'lovni qoplashiga ishonch hosil qiling.",
+recBufferLow:"To'lovdan keyin qolgan balans qulay zaxiradan past bo'lishi mumkin. Majburiy xarajatlar uchun xavfsizlik zahirasini saqlang.",
+aiTitle:"Assistent tushuntirishi",
+aiSub:"Faqat kiritgan ma'lumotlaringiz asosida — bank qarori emas",
+aiPrimary:"Natijaga eng ko'p ta'sir qilgan narsa",
+aiChecks:"Qaror qilishdan oldin tekshirish kerak bo'lgan narsalar",
+aiImprove:"Natijani yaxshilashi mumkin bo'lgan narsalar",
+aiPTIHigh:"Kiritgan ma'lumotlarga ko'ra, oylik to'lov daromadning {PCT} ini tashkil etadi — bu tavsiya etilgan 30–35% chegarasidan yuqori. Bu bahoni ko'targan asosiy omil.",
+aiPTIMod:"Kiritgan ma'lumotlarga ko'ra, oylik to'lov daromadning {PCT} ini tashkil etadi. Bu boshqarishga yaroqli bo'lishi mumkin, lekin kutilmagan xarajatlar uchun kam joy qoldiradi.",
+aiTimingBefore:"Kiritgan ma'lumotlarga ko'ra, to'lov sanasi kutilayotgan ish haqi sanasidan oldin. Bu joriy balansdan to'lov qilish kerak bo'lishi mumkinligini anglatadi — muhim sana xavfi.",
+aiTimingSame:"Kiritgan ma'lumotlarga ko'ra, to'lov sanasi va ish haqi sanasi mos kelishi mumkin. Ish haqi kechiksa to'lov qiyinlashadi.",
+aiLeftNeg:"Kiritgan ma'lumotlarga ko'ra, barcha to'lovlar va xarajatlardan keyin taxminiy balans salbiy bo'lishi mumkin.",
+aiTDPHigh:"Kiritgan ma'lumotlarga ko'ra, umumiy oylik qarz to'lovlari daromadning {PCT} ini tashkil etadi. Bu kombinatsiya juda yuqori bo'lishi mumkin.",
+aiNewForOld:"Siz bu kredit boshqa kreditni to'lash uchun ishlatilishi mumkinligini ko'rsatdingiz. Bu yuqori xavfli holat — qarz siklini keltirib chiqarishi mumkin.",
+aiNonUrgent:"Bu kredit shoshilmagan xarid uchun bo'lishi mumkin. Moliyaviy bosim ostida shoshilmagan kreditlar ko'proq xavf tug'diradi.",
+aiManageable:"Kiritgan ma'lumotlarga ko'ra, hech bir omil kritik darajada yuqori emas. Natija o'rtacha omillar kombinatsiyasi: daromad ulushi, sana va to'lovdan keyingi balans bilan belgilanadi.",
+aiCheckTotal:"Tasdiqlashdan oldin rasmiy jami qaytarish miqdorini tekshiring — barcha komissiyalar bilan to'lanadigan to'liq summa.",
+aiCheckTiming:"Tasdiqlashdan oldin to'lov sanasi ish haqi sanasidan keyin rejalashtirilganligini tekshiring. Ko'pincha buni so'rov bilan o'zgartirish mumkin.",
+aiCheckNewForOld:"Tasdiqlashdan oldin yangi kreditning umumiy xarajati mavjud kreditnikidan past ekanligini tekshiring.",
+aiCheckDelay:"Tasdiqlashdan oldin ish haqi 2–3 kun kechiksa nima bo'lishini ko'rib chiqing. Balansda to'lov uchun yetarli mablag' bormi?",
+aiCheckPenalty:"Tasdiqlashdan oldin kechiktirilgan to'lov uchun qanday jarimalar qo'llanilishini bilib oling.",
+aiCheckGeneral:"Tasdiqlashdan oldin kredit shartnomasini, ayniqsa komissiyalar, jarimalar va muddatidan oldin to'lash bo'limlari bo'yicha diqqat bilan o'qing.",
+aiCheckBuffer:"Tasdiqlashdan oldin majburiy xarajatlar uchun zaxira balans borligiga ishonch hosil qiling.",
+aiImproveFlex:"Moslashuvchan xarajatlarni taxminan {AMOUNT} ga qisqartirsangiz, to'lovlardan keyin taxminiy balans yaxshilanadi.",
+aiImproveTiming:"To'lov sanasini ish haqi sanasidan keyin so'rash sana xavfini sezilarli kamaytiradi.",
+aiImproveAmount:"Kredit miqdorini kamaytirish oylik to'lov va jami to'lov xarajatini pasaytiradi.",
+aiImproveTerm:"Uzoqroq kredit muddati oylik to'lovni pasaytiradi, lekin jami xarajatni oshiradi.",
+aiImproveBuffer:"Kredit olishdan oldin kichik favqulodda zaxira yaratish ish haqi kechikishidan xavfni kamaytiradi.",
+wi:"Kichik o'zgarishlarni sinab ko'ring — natija qanday o'zgarishi mumkin",
+wiAmt:"Kichikroq miqdorni sinab ko'ring",wiAmtD:"Kamroq qarz olsangiz nima bo'lar edi?",
+wiDate:"Ish haqidan keyingi to'lov sanasini sinab ko'ring",wiDateD:"Sanani ish haqidan keyin ko'chirish sana xavfini kamaytirishi mumkin.",
+wiTerm:"Uzoqroq muddatni sinab ko'ring",wiTermD:"Ko'proq oy = kichikroq to'lov, lekin yuqori umumiy xarajat.",
+wiFlex:"Moslashuvchan xarajatlarni qisqartirishni sinab ko'ring",wiFlexD:"Ko'ngil ochar, xarid yoki obunalardan qancha tejash mumkin?",
+wiIncome:"To'lov sanasidan oldin qo'shimcha daromad qo'shishni sinab ko'ring",wiIncomeD:"To'lov sanasidan oldin yon ish, sotuv yoki qo'shimcha daromad?",
+test:"Sinash",
+disclTitle:"Tadqiqot MVP — Muhim eslatma",
+disclaimer:"Bu vosita raqamli moliyaviy xizmatlarda mas'uliyatli qarz olish bo'yicha dissertatsiya uchun yaratilgan tadqiqot prototipdir. Bu moliyaviy maslahat, kredit reytingi yoki bank qarori emas. Kredit tasdiqlamaydi yoki rad etmaydi. Faqat siz kiritgan ma'lumotlardan foydalanadi. Shaxsiy identifikatorlar to'planmaydi va saqlanmaydi.",
+print:"📄 Eksport / Chop etish",restart:"↺ Qaytadan boshlash",
+
+/* --- uzoq muddatli prognoz --- */
+ltTitle:"Uzoq muddatli qarz yuklamasi prognozi",
+ltSub:"Bu kredit butun muddat davomida moliyangizga qanday ta'sir qilishi mumkin?",
+ltPess:"📉 Pessimistik",ltBase:"📊 Asosiy",ltOpt:"📈 Optimistik",
+ltLow:"Past yuk",ltMod:"O'rtacha yuk",ltHigh:"Yuqori yuk",ltCrit:"Kritik yuk",
+ltAvgPTI:"O'rt. daromad ulushi",ltMinCash:"Min. qoldiq",ltHighMonths:"Yuqori yukli oylar",ltOverall:"Uzoq muddatli natija",
+ltResLow:"Bu stsenariyda kredit butun muddat davomida boshqarishga yaroqli ko'rinadi.",
+ltResMod:"Bu stsenariyda kredit o'rtacha bosim yaratadi. Summani kamaytirish yoki moliyaviy holatni yaxshilash tavsiya etiladi.",
+ltResHigh:"Bu stsenariyda kredit vaqt o'tishi bilan moliyaviy yukga aylanishi mumkin. Summani kamaytirish yoki kechiktirish tavsiya etiladi.",
+ltResCrit:"Bu stsenariyda kredit kritik yuk yaratadi. Keyingi aylarda to'lovlar qiyinlashishi mumkin.",
+ltNote:"Prognoz daromad o'sishi va inflyatsiya bo'yicha stsenariy taxminlariga asoslangan. Bu model baho, bank prognozi emas.",
+ltM:"oy",
+parsed:"Aniqlandi",missing:"To'ldiring:",creditAmount:"kredit miqdori",term:"kredit muddati",paymentDate:"to'lov sanasi",income:"oylik daromad",salaryDate:"ish haqi sanasi"
+}
+};
+
+/* ===== UTILITIES ===== */
+function t(k){return (T[L]&&T[L][k])||T.en[k]||k}
+function cNum(v){if(!v)return 0;return parseFloat(String(v).replace(/\s/g,'').replace(',','.'))||0}
+function fmt(n){if(!n&&n!==0)return'—';const s=Math.round(n).toLocaleString('ru-RU');return s+' UZS'}
+function fmtI(el,hintId){
+  const raw=String(el.value).replace(/\D/g,'');
+  const n=parseInt(raw,10);
+  if(!isNaN(n)){el.value=n.toLocaleString('ru-RU');document.getElementById(hintId).textContent=t('parsed')+': '+fmt(n)}
+  else{document.getElementById(hintId).textContent=''}
+}
+function day(id){const v=document.getElementById(id)?.value;return v?new Date(v+'T00:00:00').getDate():0}
+
+/* ===== PILLS ===== */
+function pills(groupId,opts,stateKey,onChange){
+  const c=document.getElementById(groupId);
+  if(!c)return;
+  c.innerHTML='';
+  opts.forEach(([label,val])=>{
+    const b=document.createElement('button');
+    b.className='pill'+(state[stateKey]===val?' active':'');
+    b.textContent=label;
+    b.onclick=()=>{
+      state[stateKey]=val;
+      c.querySelectorAll('.pill').forEach(p=>p.classList.remove('active'));
+      b.classList.add('active');
+      if(onChange)onChange(val);
+    };
+    c.appendChild(b);
+  });
+}
+
+/* ===== TRANSLATION APPLY ===== */
+function applyT(){
+  document.querySelectorAll('[class*="t-"]').forEach(el=>{
+    el.classList.forEach(cls=>{
+      if(cls.startsWith('t-')){
+        const k=cls.replace('t-','').replace(/-([a-z])/g,(_,c)=>c.toUpperCase());
+        const txt=t(k);
+        if(txt&&txt!==k)el.textContent=txt;
+      }
+    });
+  });
+}
+
+/* ===== INIT ===== */
+function startLang(lang){
+  L=lang;
+  document.getElementById('ls').classList.add('hidden');
+  document.getElementById('hdr').classList.remove('hidden');
+  document.getElementById('mc').classList.remove('hidden');
+  initPills();
+  applyT();
+  goStep(0);
+}
+
+function initPills(){
+  pills('supportModeGroup',[
+    [t('modeLight'),'light'],[t('modeEducation'),'education'],[t('modeControl'),'control']
+  ],'supportMode');
+
+  pills('creditTypeGroup',[
+    [t('ct1'),'microloan'],[t('ct2'),'instalment'],[t('ct3'),'credit_limit'],
+    [t('ct4'),'deferred'],[t('ct5'),'other']
+  ],'creditType',v=>{document.getElementById('otherTypeWrap').classList.toggle('hidden',v!=='other')});
+
+  pills('knowMonthlyGroup',[[t('yes'),'yes'],[t('no'),'no']],'knowMonthly',v=>{
+    document.getElementById('monthlyWrap').classList.toggle('hidden',v!=='yes');
+  });
+
+  pills('knowTotalGroup',[[t('yes'),'yes'],[t('no'),'no']],'knowTotal',v=>{
+    document.getElementById('totalWrap').classList.toggle('hidden',v!=='yes');
+  });
+
+  /* NEW: credit purpose */
+  pills('creditPurposeGroup',[[t('purposeEssential'),'essential'],[t('purposeNonUrgent'),'nonUrgent']],'creditPurpose');
+
+  pills('salaryStableGroup',[
+    [t('stable1'),'stable'],[t('stable2'),'late1'],[t('stable3'),'lateOften'],[t('stable4'),'irregular']
+  ],'salaryStable');
+
+  pills('extraIncomeGroup',[[t('yes'),'yes'],[t('maybe'),'not_sure'],[t('no'),'no']],'extraIncome');
+
+  /* NEW: penalty knowledge */
+  pills('penaltyKnowledgeGroup',[[t('yes'),'yes'],[t('no'),'no'],[t('notSure'),'not_sure']],'penaltyKnowledge');
+  /* NEW: delay handle */
+  pills('delayHandleGroup',[[t('yes'),'yes'],[t('no'),'no'],[t('notSure'),'not_sure']],'canDelayHandle');
+
+  pills('lateKnowledgeGroup',[[t('yes'),'yes'],[t('no'),'no'],[t('notSure'),'not_sure']],'lateKnowledge');
+  pills('fundSeparationGroup',[[t('yes'),'yes'],[t('no'),'no'],[t('notSure'),'not_sure']],'fundSeparation');
+  pills('reminderNeedGroup',[[t('yes'),'yes'],[t('no'),'no']],'reminderNeed');
+  pills('autoPayGroup',[[t('yes'),'yes'],[t('no'),'no'],[t('notSure'),'not_sure']],'autoPay');
+  pills('largeExpenseGroup',[[t('yes'),'yes'],[t('no'),'no']],'largeExpense',v=>{
+    document.getElementById('largeWrap').classList.toggle('hidden',v!=='yes');
+  });
+
+  initScenario();
+}
+
+function initScenario(){
+  if(SC===2){
+    state.existingLoans='yes';
+    document.getElementById('existingLoadInfo')?.classList.remove('hidden');
+    document.getElementById('newForOldWrap')?.classList.remove('hidden');
+    if(document.getElementById('existingLoadInfo')){
+      document.querySelector('.t-existingLoadT').textContent=t('existingLoadT');
+      document.querySelector('.t-existingLoadD').textContent=t('existingLoadD');
+    }
+    pills('existingLoansGroup',[
+      [t('yes'),'yes'],[t('no'),'no']
+    ],'existingLoans',v=>{document.getElementById('existingLoansWrap').classList.toggle('hidden',v!=='yes')});
+    document.getElementById('existingLoansWrap').classList.remove('hidden');
+    pills('newForOldGroup',[[t('yes'),'yes'],[t('no'),'no'],[t('notSure'),'not_sure']],'newForOld');
+  }else{
+    state.existingLoans='no';
+    document.getElementById('existingLoadInfo')?.classList.add('hidden');
+    document.getElementById('newForOldWrap')?.classList.add('hidden');
+    pills('existingLoansGroup',[
+      [t('yes'),'yes'],[t('no'),'no']
+    ],'existingLoans',v=>{document.getElementById('existingLoansWrap').classList.toggle('hidden',v!=='yes')});
+    document.getElementById('existingLoansWrap').classList.add('hidden');
+  }
+}
+
+/* ===== NAVIGATION ===== */
+function setSc(s,el){
+  SC=s;
+  document.querySelectorAll('.scenario-card').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function goStep(s){
+  if(s===3){
+    document.getElementById('existingLoadInfo')?.classList.toggle('hidden',SC!==2);
+    document.getElementById('newForOldWrap')?.classList.toggle('hidden',SC!==2);
+    initScenario();
+  }
+  const views=['view-intro','view-step1','view-step2','view-step3','view-step4','view-step5'];
+  views.forEach(id=>document.getElementById(id).classList.add('hidden'));
+  document.getElementById(views[s]).classList.remove('hidden');
+  for(let i=1;i<=5;i++)document.getElementById('fb'+i).classList.toggle('active',i<=Math.max(1,s));
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function toggleDetails(id,btn){
+  const el=document.getElementById(id);
+  const hidden=el.classList.toggle('hidden');
+  btn.textContent=hidden?t('show'):t('hide');
+}
+
+/* ===== MATH ===== */
+function annuity(amount,fee,months){
+  if(!months)return 0;
+  if(!fee)return amount/months;
+  const r=(fee/100)/12;
+  return amount*(r*Math.pow(1+r,months))/(Math.pow(1+r,months)-1);
+}
+function timingRisk(pd,sd){
+  if(!pd||!sd)return 0;
+  if(pd===sd)return 2;
+  if(pd<sd)return 1;
+  return 0;
+}
+function essentials(){
+  return['ex-housing','ex-food','ex-transport','ex-other','ex-large'].reduce((s,id)=>s+cNum(document.getElementById(id)?.value),0);
+}
+function flexTotal(){
+  return['fl-ent','fl-shop','fl-sub','fl-hobby'].reduce((s,id)=>s+cNum(document.getElementById(id)?.value),0);
+}
+
+/* ===== VALIDATION ===== */
+function validate(){
+  document.querySelectorAll('input.error,select.error').forEach(e=>e.classList.remove('error'));
+  const miss=[];
+  function m(id,key){const el=document.getElementById(id);if(el)el.classList.add('error');miss.push(t(key));}
+  if(!cNum(document.getElementById('cr-amt').value))m('cr-amt','creditAmount');
+  if(!document.getElementById('cr-term').value)m('cr-term','term');
+  if(!document.getElementById('cr-pd').value)m('cr-pd','paymentDate');
+  if(!cNum(document.getElementById('in-mi').value))m('in-mi','income');
+  if(!document.getElementById('in-sd').value)m('in-sd','salaryDate');
+  return miss;
+}
+
+/* ===== 4-LEVEL SCORE ===== */
+function level(score){
+  if(score>=75)return'crit';
+  if(score>=50)return'high';
+  if(score>=25)return'mod';
+  return'low';
+}
+
+/* ===== CALCULATE ===== */
+function calculate(){
+  document.getElementById('err-msg').classList.add('hidden');
+  const miss=validate();
+  if(miss.length){
+    const e=document.getElementById('err-msg');
+    e.innerHTML='<strong>'+t('missing')+'</strong><ul>'+miss.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
+    e.classList.remove('hidden');
+    goStep(4);
+    return;
+  }
+
+  const credit=cNum(document.getElementById('cr-amt').value);
+  const term=Number(document.getElementById('cr-term').value)||1;
+  const fee=Number(document.getElementById('cr-fee').value)||0;
+  const monthlyKnown=state.knowMonthly==='yes'?cNum(document.getElementById('cr-monthly').value):0;
+  const totalKnown=state.knowTotal==='yes'?cNum(document.getElementById('cr-total').value):0;
+  const total=totalKnown||credit*(1+fee/100);
+  const monthly=monthlyKnown||annuity(credit,fee,term);
+  const income=cNum(document.getElementById('in-mi').value);
+  const own=cNum(document.getElementById('in-own').value);
+  const existing=state.existingLoans==='yes'?cNum(document.getElementById('in-er').value):0;
+  const buffer=cNum(document.getElementById('in-buffer').value);
+  const exp=essentials();
+  const flex=flexTotal();
+  const pd=day('cr-pd');
+  const sd=day('in-sd');
+  const timing=timingRisk(pd,sd);
+  const left=income+own-existing-monthly-exp;
+  const pti=income?monthly/income:0;
+  const tdp=income?(existing+monthly)/income:0;
+
+  /* === SCORING (0–100) === */
+  let score=0;
+  /* Payment-to-income ratio */
+  if(pti>.5)score+=36;else if(pti>.4)score+=28;else if(pti>.3)score+=20;else if(pti>.2)score+=12;else score+=4;
+  /* Total debt ratio */
+  if(tdp>.6)score+=26;else if(tdp>.45)score+=18;else if(tdp>.3)score+=10;
+  /* Timing risk */
+  if(timing===1)score+=22;else if(timing===2)score+=10;
+  /* Balance vs buffer */
+  if(left<0)score+=26;else if(buffer&&left<buffer)score+=18;else if(income&&left<income*.1)score+=10;
+  /* Unknown total repayment */
+  if(state.knowTotal!=='yes')score+=8;
+  /* Salary instability */
+  if(state.salaryStable==='lateOften'||state.salaryStable==='irregular')score+=14;
+  else if(state.salaryStable==='late1')score+=7;
+  /* Large upcoming expense */
+  if(state.largeExpense==='yes')score+=8;
+  /* Scenario: already has credits */
+  if(SC===2)score+=8;
+  /* New-for-old credit */
+  if(state.newForOld==='yes')score+=20;
+  else if(state.newForOld==='not_sure')score+=9;
+  /* Control awareness */
+  if(state.lateKnowledge==='no')score+=8;
+  else if(state.lateKnowledge==='not_sure')score+=4;
+  if(state.fundSeparation!=='yes')score+=5;
+  if(state.autoPay==='yes'&&timing!==0)score+=7;
+  /* NEW scoring */
+  if(state.creditPurpose==='nonUrgent')score+=7;
+  if(state.canDelayHandle==='no')score+=12;
+  else if(state.canDelayHandle==='not_sure')score+=6;
+  if(state.penaltyKnowledge==='no')score+=7;
+  else if(state.penaltyKnowledge==='not_sure')score+=3;
+
+  score=Math.max(0,Math.min(100,Math.round(score)));
+
+  /* === REASONS === */
+  const reasons=[];
+  if(timing===1)reasons.push(t('rBefore'));
+  if(timing===2)reasons.push(t('rSame'));
+  if(pti>.3)reasons.push(t('rHighRatio'));
+  if(existing>0&&tdp>.35)reasons.push(t('rDebt'));
+  if(buffer&&left<buffer)reasons.push(t('rLowBalance'));
+  if(state.knowTotal!=='yes')reasons.push(t('rUnknownTotal'));
+  if(['late1','lateOften','irregular'].includes(state.salaryStable))reasons.push(t('rSalary'));
+  if(state.largeExpense==='yes')reasons.push(t('rLarge'));
+  if(state.lateKnowledge!=='yes')reasons.push(t('rLateUnknown'));
+  if(state.fundSeparation!=='yes')reasons.push(t('rFundsMixed'));
+  if(state.autoPay==='yes'&&timing!==0)reasons.push(t('rAutoPay'));
+  if(SC===2&&state.newForOld!=='no')reasons.push(t('rNewForOld'));
+  if(state.creditPurpose==='nonUrgent')reasons.push(t('rNonUrgent'));
+  if(state.canDelayHandle==='no')reasons.push(t('rCannotDelay'));
+  if(state.penaltyKnowledge!=='yes')reasons.push(t('rPenaltyUnknown'));
+
+  const maxReasons=state.supportMode==='light'?3:6;
+  const topReasons=[...new Set(reasons)].slice(0,maxReasons);
+
+  last={score,credit,term,fee,monthly,total,income,own,existing,buffer,exp,flex,left,pti,tdp,timing,
+    scenario:SC,supportMode:state.supportMode,lateKnowledge:state.lateKnowledge,
+    fundSeparation:state.fundSeparation,reminderNeed:state.reminderNeed,autoPay:state.autoPay,
+    newForOld:state.newForOld,creditPurpose:state.creditPurpose,
+    canDelayHandle:state.canDelayHandle,penaltyKnowledge:state.penaltyKnowledge,
+    salaryStable:state.salaryStable,reasons:topReasons};
+
+  renderResult();
+  goStep(5);
+  setTimeout(showLongTerm, 200);
+}
+
+/* ===== RENDER RESULT ===== */
+function renderResult(){
+  const l=level(last.score);
+  /* Hero */
+  document.getElementById('resHero').className='result-hero '+l;
+  const chip=document.getElementById('resChip');
+  chip.className='result-chip '+l;
+  chip.textContent=t('level'+l.charAt(0).toUpperCase()+l.slice(1));
+  document.getElementById('resText').textContent=t(l+'Text');
+  /* Score bar */
+  document.getElementById('scoreVal').textContent=last.score+'/100';
+  const fill=document.getElementById('scoreFill');
+  fill.style.width='0%';
+  setTimeout(()=>{
+    fill.style.width=last.score+'%';
+    const colors={low:'var(--low)',mod:'var(--mod)',high:'var(--high)',crit:'var(--crit)'};
+    fill.style.background=colors[l];
+  },80);
+  /* Metrics */
+  const metrics=[
+    [t('mCredit'),fmt(last.credit)],
+    [t('mMonthly'),fmt(last.monthly)],
+    [t('mTotal'),fmt(last.total)],
+    [t('mIncome'),fmt(last.income)],
+    [t('mExisting'),fmt(last.existing)],
+    [t('mExpenses'),fmt(last.exp)],
+    [t('mFlex'),fmt(last.flex)],
+    [t('mLeft'),fmt(last.left)],
+    [t('mBuffer'),fmt(last.buffer)],
+    [t('mShare'),Math.round(last.pti*100)+'%']
+  ];
+  document.getElementById('metrics').innerHTML=metrics.map(([lb,v])=>`<div class="metric"><div class="metric-l">${lb}</div><div class="metric-v">${v}</div></div>`).join('');
+  /* Decision box */
+  renderDecision(l);
+  /* AI Reasoning */
+  renderReasoning(l);
+  /* Reasons */
+  document.getElementById('whyList').innerHTML=last.reasons.map(x=>`<div class="reason"><span class="reason-dot">!</span><span>${x}</span></div>`).join('');
+  /* Recommendations — personalized first, then level-based */
+  const personalized=[];
+  /* ↓ Each triggered by a specific user input — not generic */
+  if(last.timing===1)
+    personalized.push(t('recTimingMove'));
+  if(last.knowTotal!=='yes')
+    personalized.push(t('recCheckTotalCost'));
+  if(last.newForOld==='yes'||last.newForOld==='not_sure')
+    personalized.push(t('recNewForOldStrong'));
+  if(last.flex>0&&l!=='low')
+    personalized.push(t('recFlexCut').replace('{AMOUNT}',fmt(last.flex)));
+  if(['late1','lateOften','irregular'].includes(last.salaryStable))
+    personalized.push(t('recSalaryRisk'));
+  if(last.buffer>0&&last.left<last.buffer)
+    personalized.push(t('recBufferLow'));
+  /* Level-based fallback recs */
+  let levelRecs=[];
+  if(l==='crit') levelRecs=[t('recCrit1'),t('recCrit2'),t('recCrit3'),t('recCrit4')];
+  else if(l==='high') levelRecs=[t('recHigh1'),t('recHigh2'),t('recHigh3'),t('recHigh4')];
+  else if(l==='mod') levelRecs=[t('recMed2'),t('recMed4'),t('recHigh1')];
+  else levelRecs=[t('recLow1'),t('recLow3')];
+  /* Debt scenario */
+  if(last.scenario===2) levelRecs.unshift(t('recMore1'),t('recMore3'));
+  /* Control awareness */
+  if(last.lateKnowledge!=='yes') levelRecs.push(t('recControl3'));
+  if(last.fundSeparation!=='yes') levelRecs.push(t('recControl2'));
+  /* Combine: personalized first = user sees most relevant first */
+  const maxRecs=last.supportMode==='light'?4:7;
+  const allRecs=[...new Set([...personalized,...levelRecs])].slice(0,maxRecs);
+  document.getElementById('recList').innerHTML=allRecs.map((x,i)=>`<div class="rec"><span class="rec-dot">${i+1}</span><span>${x}</span></div>`).join('');
+}
+
+function renderDecision(l){
+  const gap=Math.max(0,last.buffer-last.left);
+  const shortage=Math.max(0,-last.left);
+  const keys={low:['decLowM','decLowS'],mod:['decModM','decModS'],high:['decHighM','decHighS'],crit:['decCritM','decCritS']};
+  const [mKey,sKey]=keys[l];
+  let flexAdvice='';
+  const need=gap||shortage;
+  if((l==='mod'||l==='high'||l==='crit')&&need>0){
+    flexAdvice=last.flex>0
+      ?`<div class="flex-cut">${t('flexAdvice').replace('{AMOUNT}','<strong>'+fmt(Math.min(need,last.flex))+'</strong>')}</div>`
+      :`<div class="flex-cut">${t('flexNoData')}</div>`;
+  }
+  document.getElementById('decisionBox').innerHTML=`
+    <div class="decision-box ${l}">
+      <div class="decision-main">${t(mKey)}</div>
+      <div class="decision-sub">${t(sKey)}</div>
+      <div class="decision-numbers">
+        <div class="decision-number"><div class="decision-number-label">${t('mMonthly')}</div><div class="decision-number-value">${fmt(last.monthly)}</div></div>
+        <div class="decision-number"><div class="decision-number-label">${t('mShare')}</div><div class="decision-number-value">${Math.round(last.pti*100)}%</div></div>
+        <div class="decision-number"><div class="decision-number-label">${t('gap')}</div><div class="decision-number-value">${fmt(gap)}</div></div>
+        <div class="decision-number"><div class="decision-number-label">${t('shortage')}</div><div class="decision-number-value">${fmt(shortage)}</div></div>
+      </div>
+      ${flexAdvice}
+    </div>`;
+}
+
+/* ===== AI REASONING ===== */
+function renderReasoning(l){
+  /* Primary factor */
+  let primary='';
+  if(last.pti>.45){primary=t('aiPTIHigh').replace('{PCT}',Math.round(last.pti*100)+'%');}
+  else if(last.pti>.3){primary=t('aiPTIMod').replace('{PCT}',Math.round(last.pti*100)+'%');}
+  else if(last.timing===1){primary=t('aiTimingBefore');}
+  else if(last.timing===2){primary=t('aiTimingSame');}
+  else if(last.left<0){primary=t('aiLeftNeg');}
+  else if(last.tdp>.5){primary=t('aiTDPHigh').replace('{PCT}',Math.round(last.tdp*100)+'%');}
+  else if(last.newForOld==='yes'){primary=t('aiNewForOld');}
+  else if(last.creditPurpose==='nonUrgent'){primary=t('aiNonUrgent');}
+  else{primary=t('aiManageable');}
+  document.getElementById('aiPrimaryText').innerHTML=`<p>${primary}</p>`;
+
+  /* Checks */
+  const checks=[];
+  if(last.knowTotal!=='yes')checks.push({icon:'?',cls:'warn-icon',text:t('aiCheckTotal')});
+  if(last.timing===1)checks.push({icon:'📅',cls:'warn-icon',text:t('aiCheckTiming')});
+  if(last.newForOld==='yes')checks.push({icon:'⚠',cls:'warn-icon',text:t('aiCheckNewForOld')});
+  if(last.canDelayHandle!=='yes')checks.push({icon:'?',cls:'warn-icon',text:t('aiCheckDelay')});
+  if(last.penaltyKnowledge!=='yes')checks.push({icon:'📋',cls:'warn-icon',text:t('aiCheckPenalty')});
+  if(checks.length<2)checks.push({icon:'📄',cls:'',text:t('aiCheckGeneral')});
+  if(last.buffer>0&&last.left<last.buffer)checks.push({icon:'💰',cls:'warn-icon',text:t('aiCheckBuffer')});
+  const maxC=state.supportMode==='light'?2:4;
+  document.getElementById('aiChecksList').innerHTML=checks.slice(0,maxC).map(c=>`<div class="ai-check-item"><span class="ai-check-icon ${c.cls}">${c.icon}</span><span>${c.text}</span></div>`).join('');
+
+  /* Improvements */
+  const imps=[];
+  if(last.flex>0)imps.push({icon:'✂',text:t('aiImproveFlex').replace('{AMOUNT}',fmt(last.flex))});
+  if(last.timing===1)imps.push({icon:'📅',text:t('aiImproveTiming')});
+  if(l==='high'||l==='crit')imps.push({icon:'↓',text:t('aiImproveAmount')});
+  if(last.term<24&&(l==='mod'||l==='high'))imps.push({icon:'📆',text:t('aiImproveTerm')});
+  if(last.buffer===0)imps.push({icon:'💼',text:t('aiImproveBuffer')});
+  if(imps.length===0)imps.push({icon:'✓',text:t('aiImproveAmount')});
+  const maxI=state.supportMode==='light'?2:4;
+  document.getElementById('aiImproveList').innerHTML=imps.slice(0,maxI).map(i=>`<div class="ai-check-item"><span class="ai-check-icon ok-icon">${i.icon}</span><span>${i.text}</span></div>`).join('');
+}
+
+/* ===== LONG-TERM SCENARIO SIMULATION ===== */
+const LT_SCENARIOS = {
+  pessimistic: {
+    incomeGrowthMonthly: 0.0085,   // ~10% annual nominal — below inflation
+    cpiMonthly:          0.0120,   // ~15% annual CPI — elevated
+    label: 'pessimistic'
+  },
+  baseline: {
+    incomeGrowthMonthly: 0.0140,   // ~17% annual nominal — close to Uzbekistan 2023-25 avg
+    cpiMonthly:          0.0087,   // ~11% annual CPI — recent stabilisation trend
+    label: 'baseline'
+  },
+  optimistic: {
+    incomeGrowthMonthly: 0.0195,   // ~26% annual nominal — strong real wage growth
+    cpiMonthly:          0.0055,   // ~7% annual CPI — continued disinflation
+    label: 'optimistic'
+  }
+};
+
+let ltScenario = 'baseline';
+let ltData = null;
+
+function simulateLongTerm(scenarioKey) {
+  if (!last) return null;
+  const s = LT_SCENARIOS[scenarioKey];
+  const monthly = last.monthly;
+  const termMonths = last.term;
+  const existing = last.existing;
+
+  let income   = last.income;
+  let expenses = last.exp + (last.housing||0) + (last.food||0) + (last.transport||0) + (last.otherEx||0);
+  if (expenses === 0) expenses = income * 0.38; // fallback estimate
+
+  const results = [];
+  for (let i = 0; i < termMonths; i++) {
+    const pti     = income > 0 ? monthly / income : 1;
+    const tdb     = income > 0 ? (monthly + existing) / income : 1;
+    const freeCash = income - expenses - monthly - existing;
+
+    let lvl;
+    if      (pti > 0.42 || tdb > 0.55 || freeCash < 0)        lvl = 'crit';
+    else if (pti > 0.30 || tdb > 0.40 || freeCash < income*0.05) lvl = 'high';
+    else if (pti > 0.20 || tdb > 0.28)                         lvl = 'mod';
+    else                                                        lvl = 'low';
+
+    results.push({ month: i+1, pti, tdb, freeCash, lvl, income, expenses });
+    income   *= (1 + s.incomeGrowthMonthly);
+    expenses *= (1 + s.cpiMonthly);
+  }
+  return results;
+}
+
+function selectScenario(key, btn) {
+  ltScenario = key;
+  document.querySelectorAll('.lt-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderLongTerm(simulateLongTerm(key));
+}
+
+function renderLongTerm(data) {
+  if (!data) return;
+  ltData = data;
+  const term = data.length;
+
+  // Bars
+  const barsEl = document.getElementById('ltBars');
+  barsEl.innerHTML = data.map(d => {
+    const h = Math.max(12, Math.round(d.pti * 130));
+    const tip = `M${d.month}: PTI ${Math.round(d.pti*100)}% | Free: ${fmt(d.freeCash)}`;
+    return `<div class="lt-bar ${d.lvl}" style="height:${h}px" data-tip="${tip}" title="${tip}"></div>`;
+  }).join('');
+
+  // Axis labels
+  const axisEl = document.getElementById('ltAxis');
+  const step = term <= 12 ? 1 : term <= 24 ? 3 : term <= 36 ? 6 : 12;
+  let axisHTML = '';
+  for (let i = 1; i <= term; i += step) {
+    axisHTML += `<span>${i}</span>`;
+  }
+  axisEl.innerHTML = axisHTML + `<span>${t('ltM')}</span>`;
+
+  // Metrics
+  const avgPTI  = data.reduce((s,d) => s + d.pti, 0) / term;
+  const minCash = Math.min(...data.map(d => d.freeCash));
+  const hiMonths = data.filter(d => d.lvl === 'high' || d.lvl === 'crit').length;
+
+  // Overall level
+  const critCount = data.filter(d => d.lvl === 'crit').length;
+  const highCount = data.filter(d => d.lvl === 'high').length;
+  const modCount  = data.filter(d => d.lvl === 'mod').length;
+  let overallLvl, overallKey;
+  if (critCount > term * 0.2)        { overallLvl = 'crit'; overallKey = 'ltResCrit'; }
+  else if (highCount > term * 0.3)   { overallLvl = 'high'; overallKey = 'ltResHigh'; }
+  else if (modCount  > term * 0.4)   { overallLvl = 'mod';  overallKey = 'ltResMod';  }
+  else                               { overallLvl = 'low';  overallKey = 'ltResLow';  }
+
+  const lvlLabels = {low:t('ltLow'),mod:t('ltMod'),high:t('ltHigh'),crit:t('ltCrit')};
+
+  document.getElementById('ltMetrics').innerHTML = `
+    <div class="lt-metric">
+      <div class="lt-metric-l">${t('ltAvgPTI')}</div>
+      <div class="lt-metric-v">${Math.round(avgPTI*100)}%</div>
+    </div>
+    <div class="lt-metric">
+      <div class="lt-metric-l">${t('ltMinCash')}</div>
+      <div class="lt-metric-v ${minCash<0?'wi-neg':''}">${fmt(minCash)}</div>
+    </div>
+    <div class="lt-metric">
+      <div class="lt-metric-l">${t('ltHighMonths')}</div>
+      <div class="lt-metric-v">${hiMonths} / ${term}</div>
+    </div>
+    <div class="lt-metric">
+      <div class="lt-metric-l">${t('ltOverall')}</div>
+      <div class="lt-metric-v">${lvlLabels[overallLvl]}</div>
+    </div>`;
+
+  document.getElementById('ltResult').className = `lt-result ${overallLvl}`;
+  document.getElementById('ltResult').innerHTML =
+    `<span class="lt-result-label">${lvlLabels[overallLvl]}</span>` +
+    `${t(overallKey)}<br><small style="opacity:.7;font-size:12px">${t('ltNote')}</small>`;
+}
+
+function showLongTerm() {
+  if (!last || !last.term || last.term < 6) return;
+  const card = document.getElementById('ltCard');
+  card.style.display = 'block';
+  ltScenario = 'baseline';
+  // Reset tab active states
+  document.querySelectorAll('.lt-tab').forEach(b => {
+    b.classList.remove('active');
+    if (b.classList.contains('base')) b.classList.add('active');
+  });
+  renderLongTerm(simulateLongTerm('baseline'));
+}
+
+/* ===== WHAT-IF FUNCTIONS ===== */
+function whatIfAmount(){
+  const amount=cNum(document.getElementById('wi-amt').value);
+  if(!amount||!last)return;
+  const m=annuity(amount,last.fee,last.term);
+  const leftNew=last.income+last.own-last.existing-m-last.exp;
+  const ptiNew=last.income?m/last.income:0;
+  const scoreChange=ptiNew<last.pti?'↓':'↑';
+  const el=document.getElementById('wi-amt-r');
+  el.style.display='block';
+  const betterLeft=leftNew>last.left;
+  el.innerHTML=`${t('mMonthly')}: <strong>${fmt(m)}</strong> &nbsp; ${t('mLeft')}: <strong class="${betterLeft?'wi-pos':'wi-neg'}">${fmt(leftNew)}</strong><br><small>${t('mShare')}: ${Math.round(ptiNew*100)}%</small>`;
+}
+
+function whatIfDate(){
+  const v=document.getElementById('wi-date').value;
+  if(!v||!last)return;
+  const newDay=new Date(v+'T00:00:00').getDate();
+  const salaryDay=day('in-sd');
+  const el=document.getElementById('wi-date-r');
+  el.style.display='block';
+  if(newDay>salaryDay){
+    el.innerHTML=`<span class="wi-pos">✓ Payment after salary — timing risk removed.</span>`;
+  }else if(newDay===salaryDay){
+    el.innerHTML=`<span class="wi-neu">⚠ Same day as salary — some risk remains.</span>`;
+  }else{
+    el.innerHTML=`<span class="wi-neg">✗ Still before salary — timing risk remains.</span>`;
+  }
+}
+
+function whatIfTerm(){
+  const newTerm=Number(document.getElementById('wi-term').value);
+  if(!newTerm||!last)return;
+  const mNew=annuity(last.credit,last.fee,newTerm);
+  const totalNew=last.credit*(1+last.fee/100);
+  const leftNew=last.income+last.own-last.existing-mNew-last.exp;
+  const el=document.getElementById('wi-term-r');
+  el.style.display='block';
+  const betterLeft=leftNew>last.left;
+  const betterMonthly=mNew<last.monthly;
+  el.innerHTML=`${t('mMonthly')}: <strong class="${betterMonthly?'wi-pos':'wi-neg'}">${fmt(mNew)}</strong><br>${t('mLeft')}: <strong class="${betterLeft?'wi-pos':'wi-neg'}">${fmt(leftNew)}</strong><br><small>⚠ Total cost unchanged: ${fmt(totalNew)}</small>`;
+}
+
+function whatIfFlex(){
+  const cut=cNum(document.getElementById('wi-flex').value);
+  if(!cut||!last)return;
+  const leftNew=last.left+cut;
+  const el=document.getElementById('wi-flex-r');
+  el.style.display='block';
+  const better=leftNew>last.left;
+  const bufferMet=last.buffer>0&&leftNew>=last.buffer;
+  el.innerHTML=`${t('mLeft')}: <strong class="${better?'wi-pos':'wi-neg'}">${fmt(leftNew)}</strong>`;
+  if(bufferMet&&last.left<last.buffer)el.innerHTML+=`<br><small class="wi-pos">✓ Now above comfort buffer!</small>`;
+}
+
+function whatIfIncome(){
+  const extra=cNum(document.getElementById('wi-income').value);
+  if(!extra||!last)return;
+  const leftNew=last.left+extra;
+  const incomeNew=last.income+extra;
+  const ptiNew=incomeNew?last.monthly/incomeNew:0;
+  const el=document.getElementById('wi-income-r');
+  el.style.display='block';
+  const better=leftNew>last.left;
+  el.innerHTML=`${t('mLeft')}: <strong class="${better?'wi-pos':'wi-neg'}">${fmt(leftNew)}</strong><br><small>${t('mShare')}: ${Math.round(ptiNew*100)}%</small>`;
+}
+</script>
+</body>
+</html>
